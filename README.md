@@ -45,7 +45,7 @@ para o próximo cliente, e **segmentação RFV** (Recência, Frequência, Valor)
 ## 👤 Autor
 
 **Pedro Cruz** — Analista de Dados · Fortaleza-CE
-[LinkedIn](https://www.linkedin.com/in/SEU-USUARIO) · [GitHub](https://github.com/shadowssplz)
+[LinkedIn](https://www.linkedin.com/in/pedro-lucass) · [GitHub](https://github.com/shadowssplz)
 
 ---
 
