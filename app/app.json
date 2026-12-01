@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Barbearia",
+    "slug": "barbearia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.suabarbearia.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0A0A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.suabarbearia.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "Barbearia",
+      "themeColor": "#0A0A0A",
+      "backgroundColor": "#0A0A0A"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ]
+    ],
+    "scheme": "barbearia",
+    "backgroundColor": "#0A0A0A",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

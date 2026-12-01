@@ -1,0 +1,12 @@
+import { AbasLayout } from "@/components/AbasLayout";
+
+export default function AdminLayout() {
+  return (
+    <AbasLayout exigeAdmin abas={[
+      { nome: "agenda", titulo: "Agenda", icone: "calendar" },
+      { nome: "servicos", titulo: "Preços", icone: "pricetags" },
+      { nome: "rfv", titulo: "RFV", icone: "stats-chart" },
+      { nome: "ajustes", titulo: "Ajustes", icone: "settings" },
+    ]} />
+  );
+}

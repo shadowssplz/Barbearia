@@ -1,0 +1,143 @@
+// RFV: Recência (há quantos dias veio), Frequência (quantas vezes) e Valor (quanto gastou).
+// Cada cliente ganha nota 1-5 em cada eixo e cai num segmento. Daqui o admin dispara a campanha no WhatsApp.
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { Text, View } from "react-native";
+import { avisar, Botao, Campo, Cartao, Chip, confirmar, estilos, Secao, Tela, Vazio } from "@/components/ui";
+import { dinheiro } from "@/lib/formato";
+import { msgErro, supabase } from "@/lib/supabase";
+import { cores, fontes } from "@/lib/tema";
+
+type LinhaRFV = {
+  cliente_id: string; nome: string; telefone: string | null; recencia_dias: number;
+  frequencia: number; valor: number; r: number; f: number; v: number; segmento: string;
+};
+type MsgSegmento = { segmento: string; mensagem: string; ativo: boolean };
+
+// ordem e explicação de cada segmento
+const SEGMENTOS: Record<string, { cor: string; dica: string }> = {
+  "Campeões": { cor: "#D4AF37", dica: "Vêm sempre, recentemente e gastam bem" },
+  "Leais": { cor: "#E8C766", dica: "Frequentes, base fiel" },
+  "Promissores": { cor: "#3FB950", dica: "Vieram há pouco, podem virar fiéis" },
+  "Novos": { cor: "#58A6FF", dica: "Primeira visita recente" },
+  "Precisam de atenção": { cor: "#A3A3A3", dica: "Na média, merecem um empurrão" },
+  "Não pode perder": { cor: "#F0883E", dica: "Eram muito frequentes e sumiram" },
+  "Em risco": { cor: "#F0B429", dica: "Frequentes que estão se afastando" },
+  "Hibernando": { cor: "#8B949E", dica: "Pouco frequentes e sumidos" },
+  "Perdidos": { cor: "#E5484D", dica: "Há muito tempo sem vir" },
+};
+
+export default function RFV() {
+  const [dados, setDados] = useState<LinhaRFV[]>([]);
+  const [mensagens, setMensagens] = useState<MsgSegmento[]>([]);
+  const [filtro, setFiltro] = useState<string | null>(null);
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [atualizando, setAtualizando] = useState(false);
+
+  const carregar = useCallback(async () => {
+    setAtualizando(true);
+    const [r, m] = await Promise.all([supabase.rpc("rfv"), supabase.from("rfv_mensagens").select("*")]);
+    if (r.error) avisar("Erro", msgErro(r.error));
+    setDados((r.data as LinhaRFV[]) ?? []);
+    setMensagens((m.data as MsgSegmento[]) ?? []);
+    setAtualizando(false);
+  }, []);
+  useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
+
+  const contagem = useMemo(() => {
+    const c: Record<string, { qtd: number; valor: number }> = {};
+    for (const d of dados) {
+      c[d.segmento] ??= { qtd: 0, valor: 0 };
+      c[d.segmento].qtd++; c[d.segmento].valor += Number(d.valor);
+    }
+    return c;
+  }, [dados]);
+
+  const visiveis = filtro ? dados.filter((d) => d.segmento === filtro) : dados;
+  const alternar = (s: string) => setSelecionados((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]));
+
+  async function enviarCampanha() {
+    if (!selecionados.length) return avisar("Escolha ao menos um segmento");
+    const total = selecionados.reduce((s, seg) => s + (contagem[seg]?.qtd ?? 0), 0);
+    if (!(await confirmar("Enviar campanha no WhatsApp?",
+      `Segmentos: ${selecionados.join(", ")} (até ${total} clientes). Quem já recebeu recentemente ou já tem horário marcado é pulado.`))) return;
+    setEnviando(true);
+    const { data, error } = await supabase.rpc("enfileirar_campanha_rfv", { p_segmentos: selecionados });
+    if (!error) await supabase.functions.invoke("whatsapp-dispatch").catch(() => {});
+    setEnviando(false);
+    avisar(error ? "Erro" : "Campanha enviada 🚀", error ? msgErro(error) : `${data} mensagem(ns) na fila do WhatsApp.`);
+  }
+
+  async function salvarMensagem(m: MsgSegmento) {
+    const { error } = await supabase.from("rfv_mensagens").upsert(m);
+    if (error) return avisar("Erro", msgErro(error));
+    setEditando(null);
+    avisar("Mensagem salva");
+  }
+
+  return (
+    <Tela titulo="RFV" subtitulo="Recência · Frequência · Valor" aoAtualizar={carregar} atualizando={atualizando}>
+      {/* resumo por segmento: toque para filtrar, marque para a campanha */}
+      <View style={[estilos.grade, { gap: 10, marginTop: 6 }]}>
+        {Object.entries(SEGMENTOS).map(([seg, info]) => {
+          const c = contagem[seg];
+          const marcado = selecionados.includes(seg);
+          return (
+            <Cartao key={seg} destaque={filtro === seg} style={{ flexGrow: 1, flexBasis: 200, marginBottom: 0, borderLeftWidth: 4, borderLeftColor: info.cor }}>
+              <Text style={[fontes.corpo, { fontWeight: "700" }]}>{seg}</Text>
+              <Text style={fontes.legenda}>{info.dica}</Text>
+              <Text style={{ color: info.cor, fontSize: 22, fontWeight: "800", marginTop: 6 }}>{c?.qtd ?? 0}</Text>
+              <Text style={fontes.legenda}>{dinheiro(c?.valor ?? 0)}</Text>
+              <View style={[estilos.grade, { marginTop: 8 }]}>
+                <Chip texto={filtro === seg ? "Ver todos" : "Ver"} onPress={() => setFiltro(filtro === seg ? null : seg)} />
+                <Chip texto={marcado ? "✓ Na campanha" : "+ Campanha"} ativo={marcado} onPress={() => alternar(seg)} />
+                <Chip texto="Mensagem" onPress={() => setEditando(editando === seg ? null : seg)} />
+              </View>
+              {editando === seg && (() => {
+                const m = mensagens.find((x) => x.segmento === seg) ?? { segmento: seg, mensagem: "", ativo: true };
+                return (
+                  <View style={{ marginTop: 8 }}>
+                    <Campo rotulo="Use {nome} e {link}" multiline value={m.mensagem} style={{ minHeight: 90 }}
+                      onChangeText={(t) => setMensagens((ms) => [...ms.filter((x) => x.segmento !== seg), { ...m, mensagem: t }])} />
+                    <Botao titulo="Salvar mensagem" pequeno onPress={() => salvarMensagem(m)} />
+                  </View>
+                );
+              })()}
+            </Cartao>
+          );
+        })}
+      </View>
+
+      <Botao titulo={`Enviar campanha (${selecionados.length} segmento(s))`} icone="logo-whatsapp"
+        onPress={enviarCampanha} carregando={enviando} desabilitado={!selecionados.length} style={{ marginTop: 16 }} />
+
+      <Secao titulo={filtro ? `Clientes — ${filtro}` : "Todos os clientes"}>
+        {visiveis.length === 0 ? <Vazio texto="O RFV aparece quando houver atendimentos concluídos." icone="stats-chart-outline" /> : (
+          <Cartao style={{ padding: 0 }}>
+            <View style={[estilos.linha, { padding: 12, borderBottomWidth: 1, borderColor: cores.borda }]}>
+              <Text style={[fontes.legenda, { flex: 2 }]}>Cliente</Text>
+              <Text style={[fontes.legenda, { flex: 1, textAlign: "center" }]}>Dias</Text>
+              <Text style={[fontes.legenda, { flex: 1, textAlign: "center" }]}>Visitas</Text>
+              <Text style={[fontes.legenda, { flex: 1.3, textAlign: "right" }]}>Valor</Text>
+              <Text style={[fontes.legenda, { flex: 1, textAlign: "right" }]}>R-F-V</Text>
+            </View>
+            {visiveis.map((d) => (
+              <View key={d.cliente_id} style={[estilos.linha, { padding: 12, borderBottomWidth: 1, borderColor: cores.borda }]}>
+                <View style={{ flex: 2 }}>
+                  <Text style={[fontes.corpo, { fontWeight: "600" }]} numberOfLines={1}>{d.nome}</Text>
+                  <Text style={{ color: SEGMENTOS[d.segmento]?.cor ?? cores.textoSuave, fontSize: 12 }}>{d.segmento}</Text>
+                </View>
+                <Text style={[fontes.corpo, { flex: 1, textAlign: "center" }]}>{d.recencia_dias}</Text>
+                <Text style={[fontes.corpo, { flex: 1, textAlign: "center" }]}>{d.frequencia}</Text>
+                <Text style={[fontes.corpo, { flex: 1.3, textAlign: "right" }]}>{dinheiro(d.valor)}</Text>
+                <Text style={{ flex: 1, textAlign: "right", color: cores.dourado, fontWeight: "800" }}>{d.r}{d.f}{d.v}</Text>
+              </View>
+            ))}
+          </Cartao>
+        )}
+      </Secao>
+    </Tela>
+  );
+}

@@ -1,0 +1,18 @@
+# chaves e segredos — nunca sobem
+.env
+.env.*
+!.env.example
+
+# dependências e builds do app
+app/node_modules/
+app/.expo/
+app/dist/
+app/web-build/
+
+# arquivos locais da CLI do Supabase
+supabase/.temp/
+supabase/.branches/
+
+# sistema
+.DS_Store
+Thumbs.db
