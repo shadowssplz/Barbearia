@@ -43,6 +43,20 @@ export async function enviarAviso(telefone: string, texto: string): Promise<void
 }
 
 async function metaEnviar(telefone: string, payload: Record<string, unknown>) {
+  try {
+    await metaPost(telefone, payload);
+  } catch (e) {
+    // NÚMEROS BRASILEIROS: a Meta às vezes conhece o celular SEM o 9 extra (558588881111)
+    // e às vezes COM o 9 (5585988881111). Se ela recusar um formato, tentamos o outro.
+    // Ex.: no número de teste, a lista de destinatários guarda com o 9, mas o webhook
+    // informa sem o 9 — responder para o formato errado dá "not in allowed list".
+    const outro = variantesTelefone(telefone).find((v) => v !== telefone.replace(/\D/g, ""));
+    if (!outro || !String(e).includes("Meta 400")) throw e;
+    await metaPost(outro, payload);
+  }
+}
+
+async function metaPost(telefone: string, payload: Record<string, unknown>) {
   const phoneId = Deno.env.get("META_PHONE_NUMBER_ID");
   const token = Deno.env.get("META_TOKEN");
   if (!phoneId || !token) throw new Error("Configure META_PHONE_NUMBER_ID e META_TOKEN");
