@@ -42,6 +42,8 @@ export type Config = {
   atraso_max_min: number; dias_sugestao: number; horario_referencia: string | null;
   rfv_janela_dias: number; rfv_intervalo_dias: number; link_app: string | null;
   whatsapp_modo: "gratis" | "pago"; // gratis = WhatsApp só com janela de 24h aberta
+  // vitrine (home): editáveis em Ajustes
+  endereco: string | null; instagram: string | null; whatsapp_contato: string | null; sobre: string | null;
 };
 export type Notificacao = { id: string; titulo: string; mensagem: string; dados: any; lida: boolean; criado_em: string };
 

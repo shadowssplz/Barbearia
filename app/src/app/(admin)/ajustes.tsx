@@ -3,7 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { avisar, Botao, Campo, Cartao, Chip, estilos, Interruptor, Secao, Tela } from "@/components/ui";
-import { dataHora, hoje } from "@/lib/formato";
+import { dataHora, hoje, normalizarTelefone } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
 import { Barbeiro, Config, msgErro, supabase } from "@/lib/supabase";
 import { cores, fontes } from "@/lib/tema";
@@ -54,6 +54,11 @@ export default function Ajustes() {
       horario_referencia: cfg.horario_referencia ? cfg.horario_referencia.slice(0, 5) : null,
       rfv_janela_dias: inteiro("rfv_janela_dias"), rfv_intervalo_dias: inteiro("rfv_intervalo_dias"),
       whatsapp_modo: cfg.whatsapp_modo === "pago" ? "pago" : "gratis",
+      // vitrine (home do site/app); vazio vira null para a seção sumir da home
+      endereco: cfg.endereco?.trim() || null,
+      instagram: cfg.instagram?.trim().replace(/^@/, "") || null,
+      whatsapp_contato: cfg.whatsapp_contato ? normalizarTelefone(cfg.whatsapp_contato) : null,
+      sobre: cfg.sobre?.trim() || null,
     }).eq("id", 1);
     setSalvando(false);
     avisar(error ? "Erro" : "Regras salvas ✅", error ? msgErro(error) : "");
@@ -138,6 +143,23 @@ export default function Ajustes() {
           </Text>
 
           <Botao titulo="Salvar regras" onPress={salvarRegras} carregando={salvando} />
+        </Cartao>
+      </Secao>
+
+      <Secao titulo="Página inicial">
+        <Cartao>
+          <Text style={[fontes.legenda, { marginBottom: 12 }]}>Aparece na home do site e do app. Campo vazio não aparece.</Text>
+          <Campo rotulo="Frase de apresentação" value={cfg.sobre ?? ""} multiline style={{ minHeight: 70 }}
+            onChangeText={(t) => setCfg({ ...cfg, sobre: t })} />
+          <Campo rotulo="Endereço" value={cfg.endereco ?? ""} placeholder="Rua, número — bairro, cidade"
+            onChangeText={(t) => setCfg({ ...cfg, endereco: t })} />
+          <View style={[estilos.linha, { gap: 10 }]}>
+            <Campo rotulo="Instagram (sem @)" value={cfg.instagram ?? ""} autoCapitalize="none" placeholder="tabarbearia"
+              onChangeText={(t) => setCfg({ ...cfg, instagram: t })} />
+            <Campo rotulo="WhatsApp de contato" value={cfg.whatsapp_contato ?? ""} keyboardType="phone-pad" placeholder="(85) 99999-9999"
+              onChangeText={(t) => setCfg({ ...cfg, whatsapp_contato: t })} />
+          </View>
+          <Botao titulo="Salvar página inicial" onPress={salvarRegras} carregando={salvando} />
         </Cartao>
       </Secao>
 

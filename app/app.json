@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Barbearia",
+    "name": "T. A Barbearia",
     "slug": "barbearia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -24,7 +24,7 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
       "output": "single",
-      "name": "Barbearia",
+      "name": "T. A Barbearia",
       "themeColor": "#0A0A0A",
       "backgroundColor": "#0A0A0A"
     },

@@ -6,7 +6,7 @@ import {
   StyleSheet, Switch, Text, TextInput, TextInputProps, View, ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { cores, fontes, larguraMaxima, raio } from "@/lib/tema";
+import { cores, familia, fontes, larguraMaxima, raio } from "@/lib/tema";
 
 // ---------- Alertas que funcionam também no navegador ----------
 export function avisar(titulo: string, msg = "") {
@@ -99,7 +99,7 @@ export function Botao({ titulo, onPress, variante = "dourado", icone, carregando
       {carregando ? <ActivityIndicator color={corTexto} /> : (
         <>
           {icone ? <Ionicons name={icone} size={pequeno ? 16 : 18} color={corTexto} style={{ marginRight: 6 }} /> : null}
-          <Text style={{ color: corTexto, fontWeight: "700", fontSize: pequeno ? 13 : 15 }}>{titulo}</Text>
+          <Text style={{ color: corTexto, fontFamily: familia.textoForte, fontSize: pequeno ? 13 : 15 }}>{titulo}</Text>
         </>
       )}
     </Pressable>
@@ -110,7 +110,7 @@ export function Chip({ texto, ativo, onPress, cor }: { texto: string; ativo?: bo
   return (
     <Pressable onPress={onPress}
       style={[estilos.chip, ativo && { backgroundColor: cores.dourado, borderColor: cores.dourado }, cor ? { borderColor: cor } : null]}>
-      <Text style={{ color: ativo ? "#0A0A0A" : cor ?? cores.texto, fontWeight: "600", fontSize: 13 }}>{texto}</Text>
+      <Text style={{ color: ativo ? "#0A0A0A" : cor ?? cores.texto, fontFamily: familia.textoMedio, fontSize: 13 }}>{texto}</Text>
     </Pressable>
   );
 }
@@ -137,7 +137,7 @@ export function Vazio({ texto, icone = "cut-outline" }: { texto: string; icone?:
 export function Selo({ texto, cor }: { texto: string; cor: string }) {
   return (
     <View style={{ borderWidth: 1, borderColor: cor, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3, alignSelf: "flex-start" }}>
-      <Text style={{ color: cor, fontSize: 12, fontWeight: "700" }}>{texto}</Text>
+      <Text style={{ color: cor, fontSize: 12, fontFamily: familia.textoForte }}>{texto}</Text>
     </View>
   );
 }
@@ -158,7 +158,7 @@ export const estilos = StyleSheet.create({
   cartao: { backgroundColor: cores.cartao, borderRadius: raio, borderWidth: 1, borderColor: cores.borda, padding: 16, marginBottom: 12 },
   botao: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 14, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1.5 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 99, borderWidth: 1, borderColor: cores.borda, backgroundColor: cores.cartao, marginRight: 8, marginBottom: 8 },
-  campo: { backgroundColor: cores.cartaoClaro, color: cores.branco, borderRadius: 12, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
+  campo: { backgroundColor: cores.cartaoClaro, color: cores.branco, borderRadius: 12, borderWidth: 1, borderColor: cores.borda, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: familia.texto },
   linha: { flexDirection: "row", alignItems: "center" },
   grade: { flexDirection: "row", flexWrap: "wrap" },
 });

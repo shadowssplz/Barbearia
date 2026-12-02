@@ -1,5 +1,11 @@
-// Identidade visual: preto, branco e dourado
+// =====================================================================
+//  Identidade visual da T. A Barbearia: preto, branco e dourado.
+//  O dourado imita o "letreiro em folha de ouro" das vitrines de barbearia
+//  antigas — por isso a fonte de títulos é uma serifada de letreiro
+//  (DM Serif Display) e o texto corrido é uma sem serifa firme (Archivo).
+// =====================================================================
 export const cores = {
+  preto: "#000000",          // fundo da vitrine (hero) — preto puro, como vidro à noite
   fundo: "#0A0A0A",
   cartao: "#141414",
   cartaoClaro: "#1E1E1E",
@@ -18,11 +24,19 @@ export const cores = {
 export const raio = 14;
 export const larguraMaxima = 960; // no site o conteúdo fica centralizado
 
+// Nomes das fontes carregadas em app/_layout.tsx (useFonts)
+export const familia = {
+  letreiro: "DMSerifDisplay_400Regular", // títulos e o monograma "T. A"
+  texto: "Archivo_400Regular",
+  textoMedio: "Archivo_600SemiBold",
+  textoForte: "Archivo_700Bold",
+};
+
 export const fontes = {
-  titulo: { fontSize: 26, fontWeight: "800" as const, color: cores.branco, letterSpacing: 0.5 },
-  subtitulo: { fontSize: 18, fontWeight: "700" as const, color: cores.branco },
-  corpo: { fontSize: 15, color: cores.texto },
-  legenda: { fontSize: 13, color: cores.textoSuave },
+  titulo: { fontSize: 30, fontFamily: familia.letreiro, color: cores.branco },
+  subtitulo: { fontSize: 18, fontFamily: familia.textoForte, color: cores.branco },
+  corpo: { fontSize: 15, fontFamily: familia.texto, color: cores.texto, lineHeight: 22 },
+  legenda: { fontSize: 13, fontFamily: familia.texto, color: cores.textoSuave, lineHeight: 18 },
 };
 
 export const corStatus: Record<string, string> = {
