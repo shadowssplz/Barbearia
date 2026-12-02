@@ -6,7 +6,7 @@
 //  Toda regra (vaga livre, tolerância, falta...) está no banco; aqui só a conversa.
 // =====================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { assinaturaMetaValida, enviarTexto, lerMensagens, variantesTelefone } from "../_shared/whatsapp.ts";
+import { assinaturaMetaValida, enviarTexto, lerFalhasDeEntrega, lerMensagens, variantesTelefone } from "../_shared/whatsapp.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const PROVIDER = (Deno.env.get("WHATSAPP_PROVIDER") ?? "meta").toLowerCase();
@@ -38,6 +38,12 @@ Deno.serve(async (req) => {
 
   let body: unknown = {};
   try { body = JSON.parse(corpo); } catch { /* corpo vazio */ }
+
+  // Mensagens que a Meta aceitou mas NÃO conseguiu entregar: registra o motivo no log
+  // (Supabase > Edge Functions > whatsapp-bot > Logs) para facilitar o diagnóstico.
+  for (const f of lerFalhasDeEntrega(body)) {
+    console.error("entrega falhou para", f.para, JSON.stringify(f.erros));
+  }
 
   for (const msg of lerMensagens(body)) {
     try {

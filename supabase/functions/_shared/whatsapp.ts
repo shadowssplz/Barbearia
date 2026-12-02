@@ -117,6 +117,22 @@ export function lerMensagens(body: any): MensagemRecebida[] {
   return saida;
 }
 
+/**
+ * Avisos de STATUS da Meta (sent, delivered, read, failed). Quando uma mensagem
+ * nossa não é entregue, é por aqui que a Meta conta o motivo (código + descrição).
+ */
+export function lerFalhasDeEntrega(body: any): { para: string; erros: unknown }[] {
+  const falhas: { para: string; erros: unknown }[] = [];
+  for (const entry of body?.entry ?? []) {
+    for (const change of entry?.changes ?? []) {
+      for (const st of change?.value?.statuses ?? []) {
+        if (st?.status === "failed") falhas.push({ para: String(st.recipient_id), erros: st.errors });
+      }
+    }
+  }
+  return falhas;
+}
+
 /** Valida a assinatura X-Hub-Signature-256 da Meta (se META_APP_SECRET estiver configurado) */
 export async function assinaturaMetaValida(req: Request, corpo: string): Promise<boolean> {
   const segredo = Deno.env.get("META_APP_SECRET");
