@@ -11,7 +11,7 @@ create extension if not exists pg_net;
 
 -- Remove agendamentos antigos com o mesmo nome (pode rodar este arquivo de novo sem duplicar)
 select cron.unschedule(jobname) from cron.job
-where jobname in ('barbearia-faltas', 'barbearia-whatsapp', 'barbearia-rfv');
+where jobname in ('barbearia-faltas', 'barbearia-whatsapp', 'barbearia-rfv', 'barbearia-instagram');
 
 -- 1) A cada minuto: quem passou da tolerância (10 min) vira falta,
 --    a vaga vai para o próximo cliente e o faltante recebe os dias livres.
@@ -32,4 +32,13 @@ $$);
 --    Modo grátis: chega como notificação no app/push. Modo pago: WhatsApp (template).
 select cron.schedule('barbearia-rfv', '0 13 * * 1', $$
   select public.enfileirar_campanha_rfv(array['Em risco','Não pode perder','Hibernando','Novos']);
+$$);
+
+-- 4) De hora em hora: copia as últimas postagens do Instagram para a home do site/app
+select cron.schedule('barbearia-instagram', '7 * * * *', $$
+  select net.http_post(
+    url     := 'https://SEU_PROJECT_REF.supabase.co/functions/v1/instagram-feed',
+    headers := jsonb_build_object('Content-Type', 'application/json'),
+    body    := '{}'::jsonb
+  );
 $$);

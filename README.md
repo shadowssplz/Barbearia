@@ -238,6 +238,17 @@ Contas: Google Play US$ 25 (uma vez), Apple US$ 99/ano.
 
 ---
 
+## Site: fotos do topo e Instagram
+
+- **Fotos do topo:** app → admin → **Ajustes → Fotos do topo → Adicionar foto**. Use fotos deitadas (16:9).
+  Elas passam sozinhas a cada 5 segundos; a segunda também aparece em "Quem somos".
+- **Textos:** Ajustes → **Página inicial** (frase do topo, Quem somos, endereço, Instagram, WhatsApp).
+- **Últimas postagens do Instagram:** a conta precisa ser **profissional** (comercial ou criador).
+  1. No app da Meta (developers.facebook.com), adicione o produto **Instagram** → *API com login do Instagram*.
+  2. Em **Gerar tokens de acesso**, conecte a conta da barbearia e copie o token.
+  3. Cole em Ajustes → **Instagram na home** → *Salvar token*. O servidor renova o token sozinho a cada 30 dias.
+  4. Rode de novo `supabase/agendamentos_automaticos.sql` (ele inclui a atualização de hora em hora).
+
 ## Como funciona cada regra
 
 **Falta após 10 min** — se o cliente não fez check-in (admin toca em *Chegou*) até `início + tolerância`
@@ -278,6 +289,7 @@ barbearia/
 │   ├── functions/_shared/whatsapp.ts            ← Meta/Evolution (trocar provedor = 1 secret)
 │   ├── functions/whatsapp-bot/index.ts          ← conversa do bot
 │   ├── functions/whatsapp-dispatch/index.ts     ← envia a fila de mensagens
+│   ├── functions/instagram-feed/index.ts        ← copia as últimas postagens do Instagram
 │   └── testes/                                  ← teste das regras num Postgres local
 └── app/                                         ← Expo (Android + iOS + Web)
     ├── src/app/index.tsx, login.tsx, cadastro.tsx   ← vitrine pública do site + acesso

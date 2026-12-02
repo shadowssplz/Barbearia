@@ -44,6 +44,7 @@ export type Config = {
   whatsapp_modo: "gratis" | "pago"; // gratis = WhatsApp só com janela de 24h aberta
   // vitrine (home): editáveis em Ajustes
   endereco: string | null; instagram: string | null; whatsapp_contato: string | null; sobre: string | null;
+  historia: string | null; // texto da seção "Quem somos"
 };
 export type Notificacao = { id: string; titulo: string; mensagem: string; dados: any; lida: boolean; criado_em: string };
 

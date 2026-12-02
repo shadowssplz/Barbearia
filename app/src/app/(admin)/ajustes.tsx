@@ -2,6 +2,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
+import { PainelSite } from "@/components/PainelSite";
 import { avisar, Botao, Campo, Cartao, Chip, estilos, Interruptor, Secao, Tela } from "@/components/ui";
 import { dataHora, hoje, normalizarTelefone } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
@@ -59,6 +60,7 @@ export default function Ajustes() {
       instagram: cfg.instagram?.trim().replace(/^@/, "") || null,
       whatsapp_contato: cfg.whatsapp_contato ? normalizarTelefone(cfg.whatsapp_contato) : null,
       sobre: cfg.sobre?.trim() || null,
+      historia: cfg.historia?.trim() || null,
     }).eq("id", 1);
     setSalvando(false);
     avisar(error ? "Erro" : "Regras salvas ✅", error ? msgErro(error) : "");
@@ -151,6 +153,8 @@ export default function Ajustes() {
           <Text style={[fontes.legenda, { marginBottom: 12 }]}>Aparece na home do site e do app. Campo vazio não aparece.</Text>
           <Campo rotulo="Frase de apresentação" value={cfg.sobre ?? ""} multiline style={{ minHeight: 70 }}
             onChangeText={(t) => setCfg({ ...cfg, sobre: t })} />
+          <Campo rotulo="Texto de Quem somos" value={cfg.historia ?? ""} multiline style={{ minHeight: 110 }}
+            onChangeText={(t) => setCfg({ ...cfg, historia: t })} />
           <Campo rotulo="Endereço" value={cfg.endereco ?? ""} placeholder="Rua, número — bairro, cidade"
             onChangeText={(t) => setCfg({ ...cfg, endereco: t })} />
           <View style={[estilos.linha, { gap: 10 }]}>
@@ -162,6 +166,9 @@ export default function Ajustes() {
           <Botao titulo="Salvar página inicial" onPress={salvarRegras} carregando={salvando} />
         </Cartao>
       </Secao>
+
+      {/* fotos do topo e Instagram (componente separado para não pesar esta tela) */}
+      <PainelSite />
 
       <Secao titulo="Funcionamento" acao={<Botao titulo="Salvar" pequeno onPress={salvarHorarios} />}>
         <Cartao>

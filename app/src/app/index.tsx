@@ -1,20 +1,22 @@
 // =====================================================================
-//  Home pública (o que aparece no site e no app antes do login).
+//  Home pública da T. A Barbearia (site e app antes do login).
 //  Quem já está logado é levado direto para a sua área.
 //
-//  Ideia visual: a VITRINE de uma barbearia antiga.
-//   • à esquerda, o poste listrado girando e o "T. A" em letreiro dourado;
-//   • à direita, o quadro de preços da parede;
-//   • logo abaixo do nome, o próximo horário livre (dado real, do banco).
-//  No celular, as duas metades ficam uma embaixo da outra.
+//  Ordem das seções (o menu do topo rola até cada uma):
+//    Topo (fotos passando) → Quem somos → Serviços → Como agendar → Instagram → Contato
+//
+//  Tudo o que aparece vem do banco e o admin edita pelo app (Ajustes e Preços):
+//  fotos, textos, serviços/preços, horário, endereço, Instagram e WhatsApp.
 // =====================================================================
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
-import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { Image, Linking, Pressable, ScrollView, ScrollViewInstance, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Cabecalho, CarrosselFotos, GradeInstagram, PostInstagram } from "@/components/site";
 import { Botao, Carregando } from "@/components/ui";
-import { Monograma, PosteBarbeiro, QuadroPrecos, quandoAmigavel, useProximoHorario } from "@/components/vitrine";
+import { PosteBarbeiro, quandoAmigavel, useProximoHorario } from "@/components/vitrine";
+import { Foto } from "@/lib/fotos";
 import { telefoneBonito } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
 import { Config, Servico, supabase } from "@/lib/supabase";
@@ -22,78 +24,146 @@ import { cores, familia, fontes, larguraMaxima } from "@/lib/tema";
 
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const LINK_PRIVACIDADE = "https://shadowssplz.github.io/Barbearia/privacidade.html";
-type Horario = { dia_semana: number; abre: string; fecha: string; almoco_inicio: string | null; almoco_fim: string | null };
+const ALTURA_CABECALHO = 68;
+type Horario = { dia_semana: number; abre: string; fecha: string };
+type Secao = "topo" | "quem" | "servicos" | "instagram" | "contato";
+
+// ícone de cada categoria (categorias novas usam a tesoura)
+const ICONES: Record<string, keyof typeof Ionicons.glyphMap> = {
+  "Corte de cabelo": "cut", "Barba": "man", "Corte e barba": "star", "Corte, barba e sobrancelha": "diamond",
+  "Luzes": "sunny", "Pigmentação": "color-palette",
+};
 
 export default function Inicio() {
   const { sessao, perfil, carregando } = useSessao();
   const { width } = useWindowDimensions();
-  const largo = width >= 820;                 // computador/tablet: vitrine em duas colunas
-  const [servicos, setServicos] = useState<Servico[]>([]);
+  const largo = width >= 900;              // computador: menu completo e colunas lado a lado
+  const medio = width >= 600;
+
   const [config, setConfig] = useState<Config | null>(null);
+  const [servicos, setServicos] = useState<Servico[]>([]);
   const [horarios, setHorarios] = useState<Horario[]>([]);
+  const [fotos, setFotos] = useState<Foto[]>([]);
+  const [posts, setPosts] = useState<PostInstagram[]>([]);
   const proximo = useProximoHorario();
 
+  // posição (y) de cada seção na página, para o menu rolar até ela
+  const rolagem = useRef<ScrollViewInstance>(null);
+  const posicoes = useRef<Partial<Record<Secao, number>>>({});
+  const irPara = (s: Secao) => rolagem.current?.scrollTo({ y: Math.max(0, (posicoes.current[s] ?? 0) - ALTURA_CABECALHO), animated: true });
+  const marcar = (s: Secao) => (e: { nativeEvent: { layout: { y: number } } }) => { posicoes.current[s] = e.nativeEvent.layout.y; };
+
   useEffect(() => {
-    supabase.from("servicos").select("*").eq("ativo", true).order("ordem").then(({ data }) => setServicos((data as Servico[]) ?? []));
     supabase.from("config").select("*").eq("id", 1).single().then(({ data }) => setConfig(data as Config));
-    supabase.from("horarios_funcionamento").select("*").order("dia_semana").then(({ data }) => setHorarios((data as Horario[]) ?? []));
+    supabase.from("servicos").select("*").eq("ativo", true).order("ordem").then(({ data }) => setServicos((data as Servico[]) ?? []));
+    supabase.from("horarios_funcionamento").select("dia_semana, abre, fecha").order("dia_semana").then(({ data }) => setHorarios((data as Horario[]) ?? []));
+    supabase.from("fotos_vitrine").select("*").order("ordem").then(({ data }) => setFotos((data as Foto[]) ?? []));
+    supabase.from("instagram_posts").select("*").order("publicado_em", { ascending: false }).limit(6)
+      .then(({ data }) => setPosts((data as PostInstagram[]) ?? []));
+    // pede para o servidor atualizar as postagens (ele ignora se atualizou há menos de 10 min)
+    supabase.functions.invoke("instagram-feed").catch(() => {});
   }, []);
 
   if (carregando || (sessao && !perfil)) return <Carregando />;
   if (sessao && perfil) return <Redirect href={perfil.role === "admin" ? "/agenda" : "/inicio"} />;
 
   const agendar = () => router.push("/cadastro");
+  const instagram = config?.instagram?.replace(/^@/, "") || null;
+  const alturaTopo = largo ? 640 : 580;
+  const fotoQuemSomos = fotos[1] ?? fotos[0];   // segunda foto (ou a primeira, se só houver uma)
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.preto }} edges={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView ref={rolagem} stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: 32 }}>
 
-        {/* ============ VITRINE (hero) ============ */}
-        <View style={{ width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20, paddingTop: largo ? 64 : 28 }}>
-          <View style={{ flexDirection: largo ? "row" : "column", gap: largo ? 56 : 32 }}>
+        {/* 0. menu fixo (stickyHeaderIndices mantém este primeiro filho preso no topo) */}
+        <Cabecalho largo={largo} aoAgendar={agendar} aoInicio={() => irPara("topo")} itens={[
+          { titulo: "Quem somos", acao: () => irPara("quem") },
+          { titulo: "Serviços", acao: () => irPara("servicos") },
+          { titulo: "Instagram", acao: () => irPara("instagram") },
+          { titulo: "Contato", acao: () => irPara("contato") },
+        ]} />
 
-            {/* metade esquerda: poste + letreiro */}
-            <View style={{ flex: largo ? 1.1 : undefined, flexDirection: "row", gap: largo ? 28 : 18 }}>
-              <PosteBarbeiro altura={largo ? 400 : 250} largura={largo ? 20 : 14} />
-              <View style={{ flex: 1, justifyContent: "center" }}>
-                <Monograma tamanho={largo ? 150 : 96} />
-                <Text style={[fontes.corpo, { fontSize: largo ? 18 : 16, lineHeight: largo ? 28 : 24, marginTop: 22, maxWidth: 420, color: cores.texto }]}>
-                  {config?.sobre ?? "Corte, barba e acabamento com hora marcada."}
+        {/* 1. TOPO: fotos passando + título + botões */}
+        <View onLayout={marcar("topo")}>
+          <CarrosselFotos fotos={fotos} altura={alturaTopo}>
+            <View style={{ flex: 1, width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20,
+              flexDirection: "row", alignItems: "center", gap: largo ? 32 : 18 }}>
+              <PosteBarbeiro altura={largo ? 300 : 220} largura={largo ? 18 : 14} />
+              <View style={{ flex: 1, maxWidth: 640 }}>
+                <Text accessibilityRole="header" style={{ fontFamily: familia.letreiro, color: cores.branco,
+                  fontSize: largo ? 64 : 40, lineHeight: largo ? 68 : 44 }}>
+                  Barbearia com hora marcada em Fortaleza
                 </Text>
-
-                {/* próximo horário livre: a informação que mais interessa a quem chega */}
-                <Text style={[fontes.legenda, { marginTop: 18, fontSize: 14 }]}>
+                <Text style={[fontes.corpo, { fontSize: largo ? 19 : 16, lineHeight: largo ? 29 : 24, marginTop: 18, color: "#EDEDED" }]}>
+                  {config?.sobre ?? "Corte, barba, luzes e pigmentação. Chegou no horário, sentou na cadeira."}
+                </Text>
+                <Text style={[fontes.corpo, { marginTop: 16, color: "#CFCFCF" }]}>
                   {proximo === undefined ? "Procurando o próximo horário livre…"
                     : proximo ? <>Próximo horário livre: <Text style={{ color: cores.dourado, fontFamily: familia.textoForte }}>{quandoAmigavel(proximo)}</Text></>
                     : "Agenda cheia nos próximos dias. Entre na lista de espera pelo app."}
                 </Text>
-
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 22 }}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 24 }}>
                   <Botao titulo="Agendar horário" icone="calendar" onPress={agendar} />
-                  <Botao titulo="Entrar" variante="contorno" onPress={() => router.push("/login")} />
+                  <Botao titulo="Quem somos" variante="contorno" onPress={() => irPara("quem")} />
                 </View>
               </View>
             </View>
-
-            {/* metade direita: o quadro de preços da parede */}
-            <View style={{
-              flex: largo ? 1 : undefined, borderWidth: 1.5, borderColor: cores.douradoEscuro, borderRadius: 6,
-              paddingHorizontal: 24, paddingVertical: 20, backgroundColor: cores.fundo,
-            }}>
-              <Text style={{ fontFamily: familia.letreiro, fontSize: 28, color: cores.branco, marginBottom: 6 }}>Serviços</Text>
-              <QuadroPrecos servicos={servicos} />
-            </View>
-          </View>
+          </CarrosselFotos>
         </View>
 
-        {/* ============ COMO AGENDAR (é uma sequência real, por isso numerada) ============ */}
-        <View style={{ width: "100%", maxWidth: larguraMaxima, alignSelf: "center", paddingHorizontal: 20, marginTop: largo ? 88 : 56 }}>
-          <Text style={[fontes.titulo, { marginBottom: 22 }]}>Como agendar</Text>
+        {/* 2. QUEM SOMOS: foto com moldura dourada deslocada + texto */}
+        <Bloco aoLayout={marcar("quem")}>
+          <View style={{ flexDirection: largo ? "row" : "column", gap: largo ? 64 : 28, alignItems: largo ? "center" : "stretch" }}>
+            {fotoQuemSomos && (
+              <View style={{ flex: largo ? 1 : undefined, paddingRight: 14, paddingBottom: 14 }}>
+                {/* moldura dourada atrás da foto, deslocada como um quadro na parede */}
+                <View style={{ position: "absolute", top: 14, left: 14, right: 0, bottom: 0, borderWidth: 2, borderColor: cores.dourado, borderRadius: 4 }} />
+                <Image source={{ uri: fotoQuemSomos.url }} resizeMode="cover" accessibilityLabel="Ambiente da T. A Barbearia"
+                  style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 4 }} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Titulo>Quem somos</Titulo>
+              <Text style={[fontes.corpo, { fontSize: 17, lineHeight: 28 }]}>{config?.historia}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 24 }}>
+                <Botao titulo="Ver horários livres" variante="contorno" onPress={agendar} />
+              </View>
+            </View>
+          </View>
+        </Bloco>
+
+        {/* 3. SERVIÇOS: grade de cartões com ícone, descrição, tempo e preço */}
+        <Bloco aoLayout={marcar("servicos")}>
+          <Titulo>Serviços</Titulo>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", marginHorizontal: -8 }}>
+            {servicos.map((s) => (
+              <View key={s.id} style={{ width: largo ? "33.333%" : medio ? "50%" : "100%", padding: 8 }}>
+                <View style={{ flex: 1, borderWidth: 1, borderColor: cores.borda, borderRadius: 4, padding: 22, backgroundColor: cores.fundo }}>
+                  <Ionicons name={ICONES[s.nome] ?? "cut-outline"} size={30} color={cores.dourado} />
+                  <Text style={{ fontFamily: familia.letreiro, fontSize: 25, color: cores.branco, marginTop: 14 }}>{s.nome}</Text>
+                  {s.descricao ? <Text style={[fontes.corpo, { color: cores.textoSuave, marginTop: 6 }]}>{s.descricao}</Text> : null}
+                  <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: 18 }}>
+                    <Text style={fontes.legenda}>{s.duracao_min} min</Text>
+                    <Text style={{ fontFamily: familia.letreiro, fontSize: 26, color: cores.dourado }}>
+                      <Text style={{ fontSize: 15 }}>R$ </Text>{Number(s.preco).toFixed(2).replace(".", ",")}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Botao titulo="Agendar um serviço" icone="calendar" onPress={agendar} style={{ alignSelf: "flex-start", marginTop: 20 }} />
+        </Bloco>
+
+        {/* 4. COMO AGENDAR (sequência real, por isso numerada) */}
+        <Bloco>
+          <Titulo>Como agendar</Titulo>
           <View style={{ flexDirection: largo ? "row" : "column", gap: 26 }}>
             {[
               ["Escolha o serviço", "Corte, barba, combo, luzes ou pigmentação."],
               ["Pegue um horário", "Só aparecem horários realmente livres. Pelo app, pelo site ou pelo WhatsApp."],
-              ["Chegue no horário", `A cadeira te espera por ${config?.tolerancia_min ?? 10} minutos. Se atrasar, avise pelo app que a gente segura mais um pouco.`],
+              ["Chegue no horário", `A cadeira te espera por ${config?.tolerancia_min ?? 10} minutos. Se for atrasar, avise pelo app.`],
             ].map(([titulo, texto], i) => (
               <View key={titulo} style={{ flex: 1, flexDirection: "row", gap: 14 }}>
                 <Text style={{ fontFamily: familia.letreiro, fontSize: 44, lineHeight: 46, color: cores.dourado }}>{i + 1}</Text>
@@ -104,60 +174,85 @@ export default function Inicio() {
               </View>
             ))}
           </View>
-        </View>
+        </Bloco>
 
-        {/* ============ HORÁRIO E ENDEREÇO ============ */}
-        <View style={{
-          width: "100%", maxWidth: larguraMaxima, alignSelf: "center", paddingHorizontal: 20, marginTop: largo ? 88 : 56,
-          flexDirection: largo ? "row" : "column", gap: 40,
-        }}>
-          <View style={{ flex: 1 }}>
-            <Text style={[fontes.titulo, { marginBottom: 14 }]}>Horário</Text>
-            {DIAS.map((nome, i) => {
-              const h = horarios.find((x) => x.dia_semana === i);
-              return (
-                <View key={nome} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 7, borderBottomWidth: 1, borderColor: cores.borda }}>
-                  <Text style={[fontes.corpo, { color: h ? cores.branco : cores.textoSuave }]}>{nome}</Text>
-                  <Text style={[fontes.corpo, { color: h ? cores.branco : cores.textoSuave }]}>
-                    {h ? `${h.abre.slice(0, 5)} às ${h.fecha.slice(0, 5)}` : "Fechado"}
-                  </Text>
-                </View>
-              );
-            })}
+        {/* 5. INSTAGRAM (no lugar do blog): últimas postagens */}
+        <Bloco aoLayout={marcar("instagram")}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 10 }}>
+            <Titulo>No Instagram</Titulo>
+            {instagram && (
+              <Pressable onPress={() => Linking.openURL(`https://instagram.com/${instagram}`)} accessibilityRole="link">
+                <Text style={{ fontFamily: familia.textoMedio, fontSize: 16, color: cores.dourado }}>@{instagram}</Text>
+              </Pressable>
+            )}
           </View>
+          <GradeInstagram posts={posts} colunas={largo ? 3 : 2} usuario={instagram} />
+        </Bloco>
 
-          <View style={{ flex: 1, marginTop: largo ? 0 : 24 }}>
-            <Text style={[fontes.titulo, { marginBottom: 14 }]}>Onde estamos</Text>
-            <Text style={[fontes.corpo, { fontSize: 17, lineHeight: 26 }]}>
-              {config?.endereco ?? "Fortaleza, CE"}
-            </Text>
-            <View style={{ gap: 4, marginTop: 14 }}>
-              {config?.endereco ? (
-                <Contato icone="map-outline" texto="Abrir no mapa"
-                  url={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.endereco)}`} />
-              ) : null}
-              {config?.instagram ? (
-                <Contato icone="logo-instagram" texto={`@${config.instagram.replace(/^@/, "")}`}
-                  url={`https://instagram.com/${config.instagram.replace(/^@/, "")}`} />
-              ) : null}
-              {config?.whatsapp_contato ? (
-                <Contato icone="logo-whatsapp" texto={telefoneBonito(config.whatsapp_contato)}
-                  url={`https://wa.me/${config.whatsapp_contato}`} />
-              ) : null}
+        {/* 6. CONTATO: horário + endereço + canais */}
+        <Bloco aoLayout={marcar("contato")}>
+          <View style={{ flexDirection: largo ? "row" : "column", gap: 40 }}>
+            <View style={{ flex: 1 }}>
+              <Titulo>Horário</Titulo>
+              {DIAS.map((nome, i) => {
+                const h = horarios.find((x) => x.dia_semana === i);
+                return (
+                  <View key={nome} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderColor: cores.borda }}>
+                    <Text style={[fontes.corpo, { color: h ? cores.branco : cores.textoSuave }]}>{nome}</Text>
+                    <Text style={[fontes.corpo, { color: h ? cores.branco : cores.textoSuave }]}>
+                      {h ? `${h.abre.slice(0, 5)} às ${h.fecha.slice(0, 5)}` : "Fechado"}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Titulo>Contato</Titulo>
+              <Text style={[fontes.corpo, { fontSize: 17, lineHeight: 26 }]}>{config?.endereco ?? "Fortaleza, CE"}</Text>
+              <View style={{ gap: 2, marginTop: 12 }}>
+                {config?.endereco ? <Contato icone="map-outline" texto="Abrir no mapa"
+                  url={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.endereco)}`} /> : null}
+                {config?.whatsapp_contato ? <Contato icone="logo-whatsapp" texto={telefoneBonito(config.whatsapp_contato)}
+                  url={`https://wa.me/${config.whatsapp_contato}`} /> : null}
+                {instagram ? <Contato icone="logo-instagram" texto={`@${instagram}`} url={`https://instagram.com/${instagram}`} /> : null}
+              </View>
+              <Botao titulo="Agendar horário" icone="calendar" onPress={agendar} style={{ alignSelf: "flex-start", marginTop: 20 }} />
             </View>
           </View>
-        </View>
+        </Bloco>
 
-        {/* ============ RODAPÉ ============ */}
-        <View style={{ width: "100%", maxWidth: larguraMaxima, alignSelf: "center", paddingHorizontal: 20, marginTop: 72,
-          paddingTop: 20, borderTopWidth: 1, borderColor: cores.borda, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
-          <Text style={fontes.legenda}>© {new Date().getFullYear()} {config?.nome_barbearia ?? "T. A Barbearia"}</Text>
+        {/* 7. RODAPÉ */}
+        <View style={{ width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20, marginTop: 64,
+          paddingTop: 22, borderTopWidth: 1, borderColor: cores.borda, flexDirection: "row", flexWrap: "wrap",
+          justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+            <Text style={{ fontFamily: familia.letreiro, fontSize: 22, color: cores.dourado }}>T. A</Text>
+            <Text style={fontes.legenda}>© {new Date().getFullYear()} {config?.nome_barbearia ?? "T. A Barbearia"}</Text>
+          </View>
           <Pressable onPress={() => Linking.openURL(LINK_PRIVACIDADE)} accessibilityRole="link">
             <Text style={[fontes.legenda, { textDecorationLine: "underline" }]}>Política de privacidade</Text>
           </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// ------------------------------------------------- pecinhas de layout
+// Bloco = uma seção centralizada com espaço em cima
+function Bloco({ children, aoLayout }: { children: ReactNode; aoLayout?: (e: { nativeEvent: { layout: { y: number } } }) => void }) {
+  return (
+    <View onLayout={aoLayout} style={{ width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20, paddingTop: 84 }}>
+      {children}
+    </View>
+  );
+}
+
+function Titulo({ children }: { children: ReactNode }) {
+  return (
+    <Text accessibilityRole="header" style={{ fontFamily: familia.letreiro, fontSize: 40, color: cores.branco, marginBottom: 22 }}>
+      {children}
+    </Text>
   );
 }
 
