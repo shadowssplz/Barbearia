@@ -42,6 +42,8 @@ São dois arquivos, rodados em ordem:
 |---|---|
 | `20261130000001_barbearia.sql` | Tudo do sistema: tabelas, regras, segurança, dados iniciais |
 | `20261202000001_modo_sem_custo.sql` | Modo grátis do WhatsApp, push e envio assistido do RFV |
+| `20261202000002_vitrine.sql` | Nome, endereço, Instagram, WhatsApp e frase da home |
+| `20261202000003_site_completo.sql` | Fotos do topo (bucket `vitrine`), texto de Quem somos, cache do Instagram |
 
 ### 2.1 Tabelas (onde cada dado mora)
 
@@ -61,6 +63,9 @@ São dois arquivos, rodados em ordem:
 | `rfv_mensagens` | Texto da campanha de cada segmento | Admin |
 | `rfv_envios` | Quando cada cliente recebeu campanha (evita repetir) | Admin |
 | `bot_sessoes` | Em que passo da conversa cada número está | Só o sistema |
+| `fotos_vitrine` | Fotos que passam no topo da home | Todos leem; admin envia/apaga |
+| `instagram_posts` | Cópia das últimas postagens do Instagram | Todos leem; só o sistema grava |
+| `integracoes` | Token do Instagram (nunca vai para o app) | Só o sistema |
 
 **Status de um agendamento:**
 
@@ -240,22 +245,28 @@ Chamado a cada minuto. Esvazia as duas filas:
 ```
 app/src/
 ├── app/                       ← cada arquivo é uma tela (rota)
-│   ├── _layout.tsx            ← "moldura" de todas as telas: tema escuro, sessão, push
-│   ├── index.tsx              ← "/" : vitrine pública (site) ou redireciona quem está logado
+│   ├── _layout.tsx            ← "moldura" de todas as telas: fontes, tema escuro, sessão, push
+│   ├── index.tsx              ← "/" : a home (SiteHome) para todo mundo, logado ou não
 │   ├── login.tsx, cadastro.tsx
 │   ├── (cliente)/             ← parênteses = grupo; NÃO aparece na URL (/agendar, não /cliente/agendar)
 │   │   ├── _layout.tsx        ← barra de abas do cliente + bloqueia quem não está logado
+│   │   ├── inicio.tsx         ← aba Início: a mesma home, com o horário do cliente no topo
 │   │   ├── agendar.tsx        ← serviço → barbeiro → dia → horário → confirmar
 │   │   ├── meus.tsx           ← próximos e histórico: remarcar, cancelar, atraso, adiantar, justificar
 │   │   ├── avisos.tsx         ← notificações + "dias livres num horário"
 │   │   └── perfil.tsx
 │   └── (admin)/
 │       ├── _layout.tsx        ← abas do admin + bloqueia quem não é admin
+│       ├── site.tsx           ← aba Início do admin: a home como o cliente vê
 │       ├── agenda.tsx         ← dia a dia: chegou, concluir, falta, cancelar
 │       ├── servicos.tsx       ← preços e categorias
 │       ├── rfv.tsx            ← segmentos, campanha, envio assistido
-│       └── ajustes.tsx        ← regras, funcionamento, barbeiros, folgas, modo do WhatsApp
+│       └── ajustes.tsx        ← regras, página inicial, fotos, Instagram, funcionamento, barbeiros, folgas
 ├── components/
+│   ├── SiteHome.tsx           ← a home completa (menu, fotos, Quem somos, serviços, Instagram, contato)
+│   ├── site.tsx               ← menu fixo com conta, carrossel de fotos, grade do Instagram
+│   ├── vitrine.tsx            ← poste de barbeiro animado, próximo horário livre
+│   ├── PainelSite.tsx         ← em Ajustes: enviar fotos e conectar o Instagram
 │   ├── ui.tsx                 ← peças visuais: Botao, Campo, Cartao, Chip, Tela, Interruptor...
 │   ├── SeletorHorario.tsx     ← faixa de dias + grade de horários (usado em agendar e remarcar)
 │   ├── AbasLayout.tsx         ← barra de abas dourada + proteção de acesso
@@ -264,6 +275,7 @@ app/src/
     ├── supabase.ts            ← conexão com o banco + tipos (Perfil, Agendamento...)
     ├── sessao.tsx             ← quem está logado (Context do React)
     ├── push.ts                ← permissão, token e rotas das notificações push
+    ├── fotos.ts               ← escolher, enviar (Storage) e apagar fotos do topo
     ├── tema.ts                ← cores preto/branco/dourado
     └── formato.ts             ← datas no fuso de Fortaleza, R$, telefone
 ```
