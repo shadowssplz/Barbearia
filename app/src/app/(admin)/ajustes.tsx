@@ -1,5 +1,5 @@
 // Ajustes do admin: regras (tolerância, horário estipulado), funcionamento, barbeiros e folgas
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { PainelSite } from "@/components/PainelSite";
@@ -231,7 +231,7 @@ export default function Ajustes() {
         </Cartao>
       </Secao>
 
-      <Botao titulo="Sair" variante="perigo" icone="log-out-outline" onPress={sair} style={{ marginTop: 24 }} />
+      <Botao titulo="Sair" variante="perigo" icone="log-out-outline" onPress={async () => { router.replace("/"); await sair(); }} style={{ marginTop: 24 }} />
     </Tela>
   );
 }

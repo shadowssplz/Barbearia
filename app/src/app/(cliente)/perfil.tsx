@@ -1,4 +1,5 @@
 // Dados do cliente (nome e WhatsApp usados pelo bot) e sair
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import { avisar, Botao, Campo, Cartao, Tela } from "@/components/ui";
@@ -39,7 +40,7 @@ export default function PerfilTela() {
       <Text style={[fontes.legenda, { marginVertical: 10 }]}>
         Dica: mande "oi" no WhatsApp da barbearia para agendar, remarcar ou cancelar por lá também.
       </Text>
-      <Botao titulo="Sair da conta" variante="perigo" icone="log-out-outline" onPress={sair} />
+      <Botao titulo="Sair da conta" variante="perigo" icone="log-out-outline" onPress={async () => { router.replace("/"); await sair(); }} />
     </Tela>
   );
 }

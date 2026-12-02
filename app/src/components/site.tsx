@@ -71,61 +71,116 @@ export function CarrosselFotos({ fotos, altura, children }: { fotos: Foto[]; alt
 
 // ---------------------------------------------------------------------
 // Cabeçalho fixo
+//  • visitante: [Entrar] [Agendar]
+//  • logado:    [Agendar] (só cliente) + botão com o nome, que abre o menu da conta
+//  O menu da conta abre logo abaixo da barra (no celular, junto com os links das seções).
 // ---------------------------------------------------------------------
 export type ItemMenu = { titulo: string; acao: () => void };
+export type OpcaoConta = { titulo: string; icone: keyof typeof Ionicons.glyphMap; acao: () => void };
+export type Conta = { nome: string; admin: boolean; opcoes: OpcaoConta[] };
 
-export function Cabecalho({ itens, largo, aoAgendar, aoInicio }: {
+export function Cabecalho({ itens, largo, aoAgendar, aoInicio, conta, aoEntrar }: {
   itens: ItemMenu[]; largo: boolean; aoAgendar: () => void; aoInicio: () => void;
+  conta: Conta | null; aoEntrar: () => void;
 }) {
-  const [aberto, setAberto] = useState(false);
+  // qual painel está aberto embaixo da barra: nenhum, o menu do celular ou o menu da conta
+  const [aberto, setAberto] = useState<"nenhum" | "menu" | "conta">("nenhum");
+  const alternar = (p: "menu" | "conta") => setAberto((a) => (a === p ? "nenhum" : p));
+  const fechar = () => setAberto("nenhum");
+
+  // botão com o nome do usuário (abre o menu da conta)
+  const botaoConta = conta && (
+    <Pressable onPress={() => alternar("conta")} accessibilityRole="button"
+      accessibilityLabel={`Conta de ${conta.nome}`} accessibilityState={{ expanded: aberto === "conta" }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 10,
+        borderRadius: 99, borderWidth: 1, borderColor: aberto === "conta" ? cores.dourado : cores.borda }}>
+      <Ionicons name="person-circle-outline" size={22} color={cores.dourado} />
+      {largo && <Text style={{ fontFamily: familia.textoMedio, fontSize: 14, color: cores.branco }}>{conta.nome}</Text>}
+      <Ionicons name={aberto === "conta" ? "chevron-up" : "chevron-down"} size={14} color={cores.textoSuave} />
+    </Pressable>
+  );
 
   return (
-    <View style={{ backgroundColor: "rgba(0,0,0,0.92)", borderBottomWidth: 1, borderColor: "rgba(212,175,55,0.35)" }}>
+    <View style={{ backgroundColor: "rgba(0,0,0,0.94)", borderBottomWidth: 1, borderColor: "rgba(212,175,55,0.35)" }}>
       <View style={{ width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20, height: 68,
         flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
 
         {/* logo: volta ao topo */}
-        <Pressable onPress={aoInicio} accessibilityRole="link" accessibilityLabel="T. A Barbearia, voltar ao início"
+        <Pressable onPress={() => { fechar(); aoInicio(); }} accessibilityRole="link" accessibilityLabel="T. A Barbearia, voltar ao início"
           style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
           <Text style={{ fontFamily: familia.letreiro, fontSize: 28, color: cores.dourado }}>T. A</Text>
-          <Text style={{ fontFamily: familia.texto, fontSize: 13, color: cores.branco, letterSpacing: 3 }}>Barbearia</Text>
+          {largo && <Text style={{ fontFamily: familia.texto, fontSize: 13, color: cores.branco, letterSpacing: 3 }}>Barbearia</Text>}
         </Pressable>
 
-        {largo ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 26 }}>
-            {itens.map((it) => (
-              <Pressable key={it.titulo} onPress={it.acao} accessibilityRole="link">
-                {({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => (
-                  <Text style={{ fontFamily: familia.textoMedio, fontSize: 15,
-                    color: hovered || pressed ? cores.dourado : cores.branco }}>{it.titulo}</Text>
-                )}
-              </Pressable>
-            ))}
-            <Botao titulo="Agendar" pequeno onPress={aoAgendar} />
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Botao titulo="Agendar" pequeno onPress={aoAgendar} />
-            <Pressable onPress={() => setAberto((a) => !a)} accessibilityRole="button"
-              accessibilityLabel={aberto ? "Fechar menu" : "Abrir menu"} hitSlop={10}>
-              <Ionicons name={aberto ? "close" : "menu"} size={28} color={cores.branco} />
-            </Pressable>
-          </View>
-        )}
-      </View>
-
-      {/* menu do celular */}
-      {!largo && aberto && (
-        <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
-          {itens.map((it) => (
-            <Pressable key={it.titulo} onPress={() => { setAberto(false); it.acao(); }} accessibilityRole="link"
-              style={{ paddingVertical: 14, borderTopWidth: 1, borderColor: cores.borda }}>
-              <Text style={{ fontFamily: familia.textoMedio, fontSize: 17, color: cores.branco }}>{it.titulo}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: largo ? 24 : 10 }}>
+          {/* links das seções: no computador ficam na barra */}
+          {largo && itens.map((it) => (
+            <Pressable key={it.titulo} onPress={it.acao} accessibilityRole="link">
+              {({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => (
+                <Text style={{ fontFamily: familia.textoMedio, fontSize: 15,
+                  color: hovered || pressed ? cores.dourado : cores.branco }}>{it.titulo}</Text>
+              )}
             </Pressable>
           ))}
+
+          {/* visitante: Entrar (só no computador; no celular fica no menu ☰) */}
+          {!conta && largo && (
+            <Pressable onPress={aoEntrar} accessibilityRole="link">
+              <Text style={{ fontFamily: familia.textoMedio, fontSize: 15, color: cores.dourado }}>Entrar</Text>
+            </Pressable>
+          )}
+
+          {/* Agendar: visitante e cliente (admin não agenda para si) */}
+          {!conta?.admin && <Botao titulo="Agendar" pequeno onPress={() => { fechar(); aoAgendar(); }} />}
+
+          {botaoConta}
+
+          {/* celular: menu ☰ com os links das seções */}
+          {!largo && (
+            <Pressable onPress={() => alternar("menu")} accessibilityRole="button"
+              accessibilityLabel={aberto === "menu" ? "Fechar menu" : "Abrir menu"} hitSlop={10}>
+              <Ionicons name={aberto === "menu" ? "close" : "menu"} size={28} color={cores.branco} />
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {/* painel que abre embaixo da barra */}
+      {aberto !== "nenhum" && (
+        <View style={{ width: "100%", maxWidth: larguraMaxima + 120, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 12 }}>
+          {aberto === "menu" && itens.map((it) => (
+            <LinhaMenu key={it.titulo} titulo={it.titulo} aoTocar={() => { fechar(); it.acao(); }} />
+          ))}
+          {aberto === "menu" && !conta && (
+            <LinhaMenu titulo="Entrar" icone="log-in-outline" destaque aoTocar={() => { fechar(); aoEntrar(); }} />
+          )}
+          {aberto === "conta" && conta && (
+            <>
+              <Text style={{ fontFamily: familia.texto, fontSize: 13, color: cores.textoSuave, paddingTop: 10 }}>
+                Olá, {conta.nome}{conta.admin ? " (administrador)" : ""}
+              </Text>
+              {conta.opcoes.map((o) => (
+                <LinhaMenu key={o.titulo} titulo={o.titulo} icone={o.icone} destaque={o.titulo === "Sair"}
+                  aoTocar={() => { fechar(); o.acao(); }} />
+              ))}
+            </>
+          )}
         </View>
       )}
     </View>
+  );
+}
+
+function LinhaMenu({ titulo, icone, destaque, aoTocar }: {
+  titulo: string; icone?: keyof typeof Ionicons.glyphMap; destaque?: boolean; aoTocar: () => void;
+}) {
+  return (
+    <Pressable onPress={aoTocar} accessibilityRole="link"
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14,
+        borderTopWidth: 1, borderColor: cores.borda, opacity: pressed ? 0.6 : 1 })}>
+      {icone && <Ionicons name={icone} size={20} color={destaque ? cores.dourado : cores.textoSuave} />}
+      <Text style={{ fontFamily: familia.textoMedio, fontSize: 17, color: destaque ? cores.dourado : cores.branco }}>{titulo}</Text>
+    </Pressable>
   );
 }
 
