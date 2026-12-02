@@ -47,7 +47,10 @@ async function metaEnviar(telefone: string, payload: Record<string, unknown>) {
   const token = Deno.env.get("META_TOKEN");
   if (!phoneId || !token) throw new Error("Configure META_PHONE_NUMBER_ID e META_TOKEN");
 
-  const resp = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+  // A Meta desliga versões antigas da API com o tempo. A versão fica num secret
+  // (META_API_VERSION) para trocar sem mexer no código; padrão: a do painel da Meta.
+  const versao = Deno.env.get("META_API_VERSION") ?? "v25.0";
+  const resp = await fetch(`https://graph.facebook.com/${versao}/${phoneId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to: telefone, ...payload }),
