@@ -78,7 +78,8 @@ function rotuloDia(ymd: string) {
   const semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getUTCDay()];
   return `${semana} ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 }
-const normal = (t: string) => t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+// minúsculas e sem acento ("Olá" -> "ola"): NFD separa a letra do acento e o replace remove os acentos
+const normal = (t: string) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const numero = (t: string) => { const n = parseInt(t.replace(/\D/g, ""), 10); return Number.isFinite(n) ? n : NaN; };
 const erroRpc = (e: any) => String(e?.message ?? "erro desconhecido");
 
