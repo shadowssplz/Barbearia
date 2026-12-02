@@ -53,6 +53,7 @@ export default function Ajustes() {
       intervalo_slot_min: Math.max(5, inteiro("intervalo_slot_min")), dias_sugestao: inteiro("dias_sugestao"),
       horario_referencia: cfg.horario_referencia ? cfg.horario_referencia.slice(0, 5) : null,
       rfv_janela_dias: inteiro("rfv_janela_dias"), rfv_intervalo_dias: inteiro("rfv_intervalo_dias"),
+      whatsapp_modo: cfg.whatsapp_modo === "pago" ? "pago" : "gratis",
     }).eq("id", 1);
     setSalvando(false);
     avisar(error ? "Erro" : "Regras salvas ✅", error ? msgErro(error) : "");
@@ -121,6 +122,21 @@ export default function Ajustes() {
             {campoCfg("RFV: janela (dias)", "rfv_janela_dias")}
             {campoCfg("RFV: reenvio após (dias)", "rfv_intervalo_dias")}
           </View>
+
+          {/* Modo do WhatsApp: decide se a barbearia pode "puxar conversa" (pago) ou só responder (grátis) */}
+          <Text style={[fontes.legenda, { marginBottom: 6 }]}>Envio pelo WhatsApp</Text>
+          <View style={estilos.grade}>
+            <Chip texto="Grátis — só responde" ativo={cfg.whatsapp_modo !== "pago"}
+              onPress={() => setCfg({ ...cfg, whatsapp_modo: "gratis" })} />
+            <Chip texto="Pago — também inicia conversa" ativo={cfg.whatsapp_modo === "pago"}
+              onPress={() => setCfg({ ...cfg, whatsapp_modo: "pago" })} />
+          </View>
+          <Text style={[fontes.legenda, { marginBottom: 14 }]}>
+            {cfg.whatsapp_modo === "pago"
+              ? "Avisos de falta e campanhas saem pelo WhatsApp mesmo para quem não falou com o bot. Exige template aprovado na Meta e é cobrado por mensagem."
+              : "WhatsApp só para quem falou com o bot nas últimas 24h (faixa grátis de 1.000 respostas/mês). Os outros avisos vão por notificação no celular e pela aba Avisos do app."}
+          </Text>
+
           <Botao titulo="Salvar regras" onPress={salvarRegras} carregando={salvando} />
         </Cartao>
       </Secao>

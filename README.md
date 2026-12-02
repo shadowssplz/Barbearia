@@ -34,12 +34,18 @@ para o próximo cliente, e **segmentação RFV** (Recência, Frequência, Valor)
   `FOR UPDATE SKIP LOCKED` e retentativas. Provedor trocável (Meta Cloud API ou Evolution) por uma variável.
 - **Bot com máquina de estados** persistida no banco, validação de assinatura HMAC da Meta e tratamento do
   "9º dígito" dos celulares brasileiros.
+- **Modo sem custo no WhatsApp.** O bot só responde (janela de 24h da Meta, faixa grátis de 1.000 respostas/mês).
+  Avisos que a barbearia inicia vão por **notificação push** (Expo, grátis) e as campanhas RFV usam
+  **envio assistido** (`wa.me` com a mensagem pronta), sem risco de banimento.
+
+> 📘 **Quer entender o código?** Leia o [Guia do código](docs/GUIA_DO_CODIGO.md): explica cada pasta,
+> cada função do banco e cada tela, com diagramas e glossário.
 
 ## 🧰 Stack
 
 **Front:** Expo SDK 58 · React Native · Expo Router · TypeScript · react-native-web
 **Back:** Supabase (PostgreSQL 16, Auth, RLS, pg_cron, pg_net, Edge Functions em Deno)
-**Integrações:** WhatsApp Cloud API (Meta) ou Evolution API
+**Integrações:** WhatsApp Cloud API (Meta) ou Evolution API · Expo Push Notifications
 **Deploy:** Vercel (site) · EAS Build (lojas)
 
 ## 👤 Autor
@@ -63,7 +69,7 @@ Um único código gera **o app Android, o app iOS e o site**. Tudo fala com o me
                 │  pg_cron (a cada minuto: checa faltas e envia)   │
                 │  Edge Functions:                                 │
  WhatsApp ◄────►│    whatsapp-bot      (recebe e conversa)         │
-                │    whatsapp-dispatch (envia avisos da fila)      │
+                │    whatsapp-dispatch (envia avisos da fila)      │──► Push no celular (Expo)
                 └─────────────────────────────────────────────────┘
 ```
 
@@ -73,11 +79,12 @@ Um único código gera **o app Android, o app iOS e o site**. Tudo fala com o me
 |---|---|
 | Bot de ajustes de marcação (agendar, remarcar, cancelar, atraso, dias livres, ADIANTAR) | `supabase/functions/whatsapp-bot` |
 | Falta sem justificativa após 10 min → vaga para o próximo cliente | função `marcar_faltas()` + `remanejar_vaga()` no banco, roda sozinha a cada minuto |
-| Aviso ao faltante (app **e** WhatsApp) com os dias em que aquele horário está livre | `registrar_falta()` — usa o mesmo horário perdido ou o **horário estipulado** em Ajustes |
+| Aviso ao faltante (app, push **e** WhatsApp quando grátis) com os dias em que aquele horário está livre | `registrar_falta()` — usa o mesmo horário perdido ou o **horário estipulado** em Ajustes |
 | Login/senha para cliente e admin | tela única de login; o perfil diz quem é admin |
 | Categorias: corte, barba, corte e barba, corte+barba+sobrancelha, luzes, pigmentação | já vêm cadastradas |
 | Lugar fácil de trocar valores (admin) | aba **Preços** do admin |
-| RFV com envio pelo WhatsApp | aba **RFV** (manual) + envio automático toda segunda |
+| RFV com envio pelo WhatsApp | aba **RFV**: botão de WhatsApp por cliente (envio assistido) + campanha por notificação toda segunda |
+| Sem pagar e sem risco no WhatsApp | **modo grátis** (padrão), veja a etapa 3 |
 | Preto, branco e dourado | `app/src/lib/tema.ts` |
 | Android, iOS e site | pasta `app/` (Expo) |
 
@@ -94,7 +101,8 @@ horário** mesmo se clicarem ao mesmo tempo.
 1. Crie um projeto em <https://supabase.com> (região São Paulo).
 2. Vá em **SQL Editor → New query**, cole TODO o arquivo
    `supabase/migrations/20261130000001_barbearia.sql` e clique **Run**.
-   (Pode rodar de novo sem problema.)
+   Depois faça o mesmo com `supabase/migrations/20261202000001_modo_sem_custo.sql`.
+   (Os dois podem ser rodados de novo sem problema.)
 3. Em **Authentication → Providers → Email**: se quiser que o cliente entre sem confirmar e-mail,
    desligue *Confirm email*.
 4. Em **Project Settings → API** copie:
@@ -113,29 +121,42 @@ where id = (select id from auth.users where email = 'SEU_EMAIL@exemplo.com');
 
 Saia e entre de novo: você cai direto no painel do admin.
 
-### 3) WhatsApp — escolha UM provedor
+### 3) WhatsApp sem pagar e sem risco de perder o número
 
-| | **Meta (oficial)** | **Evolution API** |
+**Recomendado: API oficial da Meta no modo grátis** (já vem ligado em **Ajustes → Envio pelo WhatsApp**).
+
+| O quê | Como sai | Custo |
 |---|---|---|
-| Custo | Respostas do bot (dentro de 24h) grátis; avisos por template são cobrados por mensagem | Grátis (você hospeda; precisa de um servidor) |
-| Risco de bloqueio | Nenhum | Existe (é não-oficial, usa o WhatsApp Web) |
-| Configuração | Mais burocrática | Ler um QR Code |
-| Secret `WHATSAPP_PROVIDER` | `meta` | `evolution` |
+| Conversa com o bot (agendar, remarcar, cancelar...) | WhatsApp, respondendo o cliente | Grátis até 1.000 respostas/mês por número |
+| Confirmação de agendamento feito pelo bot | WhatsApp (o cliente acabou de falar) | Grátis (mesma faixa) |
+| Aviso de falta, oferta de adiantar | **Push no celular** + aba Avisos. WhatsApp só se o cliente falou nas últimas 24h | Grátis |
+| Campanha RFV | **Push** + aba Avisos, e **envio assistido**: botão em cada cliente abre o seu WhatsApp com a mensagem pronta | Grátis |
 
-**Meta (WhatsApp Cloud API):**
-1. <https://developers.facebook.com> → Criar app → tipo *Empresa* → adicionar produto **WhatsApp**.
-2. Pegue o **Phone number ID** e gere um **token permanente** (Usuário do sistema no Business Manager).
-3. Crie um **template** (Gerenciador do WhatsApp → Modelos): categoria *Utilidade*, idioma *Português (BR)*,
-   nome `aviso_barbearia`, corpo: `{{1}}`. Isso é obrigatório para a barbearia mandar mensagem primeiro
-   (aviso de falta, RFV). Se a Meta recusar o corpo só com `{{1}}`, use algo como
-   `Olá! Mensagem da barbearia: {{1}}`.
-4. Webhook: URL `https://SEU_PROJECT_REF.supabase.co/functions/v1/whatsapp-bot`,
-   token de verificação = o que você colocar em `META_VERIFY_TOKEN`; assine o campo **messages**.
+**Regras para não ter problema:**
+- **Use um chip só para o bot.** O número cadastrado na API sai do app normal do WhatsApp. Nunca use o seu pessoal.
+- Para testar, use o **número de teste** que a Meta dá de graça (aceita até 5 destinatários cadastrados).
+- O envio assistido sai do **WhatsApp Business normal da barbearia** (outro número), um cliente por vez.
+- Evite a Evolution API se não quiser risco: ela é grátis, mas é não-oficial e o número pode ser banido.
 
-**Evolution API:**
+**Configurar a Meta (WhatsApp Cloud API):**
+1. <https://developers.facebook.com> → **Criar app** → tipo *Empresa* → adicionar o produto **WhatsApp**.
+   A Meta já entrega um **número de teste** e um **token temporário** (24h).
+2. Em **API Setup**, cadastre o seu celular como destinatário de teste.
+3. Copie o **Phone number ID**. Para uso real, gere um **token permanente**
+   (Business Manager → Usuários do sistema → gerar token com `whatsapp_business_messaging`).
+4. Webhook: **Configuração → Webhook** → URL `https://SEU_PROJECT_REF.supabase.co/functions/v1/whatsapp-bot`,
+   token de verificação = o valor de `META_VERIFY_TOKEN`; depois assine o campo **messages**.
+5. No modo grátis **não precisa de template**. Só crie um (`aviso_barbearia`, categoria *Utilidade*, corpo `{{1}}`)
+   se um dia mudar para o modo pago.
+
+<details>
+<summary>Alternativa: Evolution API (grátis, mas com risco de banimento)</summary>
+
 1. Suba uma instância (ex.: Docker num VPS) e conecte o número pelo QR Code.
 2. Webhook da instância: `https://SEU_PROJECT_REF.supabase.co/functions/v1/whatsapp-bot?token=SEU_WEBHOOK_SECRET`,
    evento **MESSAGES_UPSERT**.
+3. Secret `WHATSAPP_PROVIDER=evolution`.
+</details>
 
 ### 4) Publicar as Edge Functions
 
@@ -149,7 +170,8 @@ supabase link --project-ref SEU_PROJECT_REF
 # segredos (rode só as linhas do provedor que você escolheu)
 supabase secrets set CRON_SECRET=uma-senha-grande-qualquer
 supabase secrets set WHATSAPP_PROVIDER=meta
-supabase secrets set META_PHONE_NUMBER_ID=... META_TOKEN=... META_VERIFY_TOKEN=... META_APP_SECRET=... META_TEMPLATE_AVISO=aviso_barbearia
+supabase secrets set META_PHONE_NUMBER_ID=... META_TOKEN=... META_VERIFY_TOKEN=... META_APP_SECRET=...
+# só no modo pago:  supabase secrets set META_TEMPLATE_AVISO=aviso_barbearia
 # ou:
 supabase secrets set WHATSAPP_PROVIDER=evolution EVOLUTION_URL=https://evo.seudominio.com EVOLUTION_INSTANCE=barbearia EVOLUTION_API_KEY=... WEBHOOK_SECRET=...
 
@@ -164,8 +186,9 @@ supabase functions deploy whatsapp-dispatch --no-verify-jwt
 1. **Database → Extensions**: ative `pg_cron` e `pg_net`.
 2. Abra `supabase/agendamentos_automaticos.sql`, troque `SEU_PROJECT_REF` e `SEU_CRON_SECRET`, rode no SQL Editor.
 
-Pronto: a cada minuto o sistema marca faltas, passa a vaga adiante e envia os WhatsApps;
-toda segunda às 10h dispara a campanha RFV para *Em risco, Não pode perder, Hibernando e Novos*.
+Pronto: a cada minuto o sistema marca faltas, passa a vaga adiante e envia os avisos (push e WhatsApp);
+toda segunda às 10h dispara a campanha RFV para *Em risco, Não pode perder, Hibernando e Novos*
+(no modo grátis ela chega como notificação; o WhatsApp fica para o envio assistido).
 
 ### 6) Rodar o app no seu celular (teste)
 
@@ -178,6 +201,19 @@ npx expo start
 
 - **Celular:** instale o app **Expo Go** (Android/iOS) e leia o QR Code do terminal.
 - **Site no PC:** aperte `w` no terminal (abre em `localhost:8081`).
+
+**Notificações push** (precisa de um passo a mais, porque o Expo Go **não recebe push no Android**):
+
+```bash
+npm i -g eas-cli
+eas login                     # conta grátis em expo.dev
+npx eas init                  # cria o projectId e grava no app.json
+eas build -p android --profile development   # gera o "development build" (.apk), instale no celular
+npx expo start --dev-client   # abre o app nesse build em vez do Expo Go
+```
+
+Faça login como cliente no celular, aceite as notificações e marque uma falta de teste: o aviso chega
+mesmo com o app fechado. No site não há push; lá os avisos aparecem na aba **Avisos**.
 
 ### 7) Publicar o site
 
@@ -237,6 +273,7 @@ Contas: Google Play US$ 25 (uma vez), Apple US$ 99/ano.
 barbearia/
 ├── supabase/
 │   ├── migrations/20261130000001_barbearia.sql  ← banco + regras + segurança + dados iniciais
+│   ├── migrations/20261202000001_modo_sem_custo.sql ← WhatsApp grátis, push, envio assistido
 │   ├── agendamentos_automaticos.sql             ← pg_cron (faltas, envio, RFV semanal)
 │   ├── functions/_shared/whatsapp.ts            ← Meta/Evolution (trocar provedor = 1 secret)
 │   ├── functions/whatsapp-bot/index.ts          ← conversa do bot
@@ -246,8 +283,8 @@ barbearia/
     ├── src/app/index.tsx, login.tsx, cadastro.tsx   ← vitrine pública do site + acesso
     ├── src/app/(cliente)/ agendar, meus, avisos, perfil
     ├── src/app/(admin)/   agenda, servicos (preços), rfv, ajustes
-    ├── src/components/    ui.tsx (tema), SeletorHorario, AbasLayout
-    └── src/lib/           supabase, sessao (login), tema, formato
+    ├── src/components/    ui.tsx (tema), SeletorHorario, AbasLayout, RegistroPush
+    └── src/lib/           supabase, sessao (login), push, tema, formato
 ```
 
 ## O que foi testado
@@ -258,11 +295,13 @@ barbearia/
 - Edge Functions checadas pelo TypeScript do Deno; leitura do webhook da Meta e da Evolution e o ajuste do
   "9" no número testados.
 - App: TypeScript sem erros, build do site gerado e telas conferidas no navegador.
-- **Não testado** (depende das suas contas): envio real pelo WhatsApp e builds nas lojas.
+- Modo sem custo: quem está fora da janela de 24h não recebe WhatsApp (vira `sem_janela`), quem tem push token
+  recebe push, RFV no modo grátis vira notificação (`supabase/testes/teste_modo_sem_custo.sql`).
+- **Não testado** (depende das suas contas): envio real pelo WhatsApp, entrega de push num celular e builds nas lojas.
 
 ## Ajustes rápidos
 
 - **Fuso:** `config.fuso` (padrão `America/Fortaleza`).
 - **Preços/categorias:** app → admin → Preços (ou tabela `servicos`).
-- **Tolerância, intervalo entre horários, horário estipulado, RFV:** app → admin → Ajustes.
+- **Tolerância, intervalo entre horários, horário estipulado, RFV, modo do WhatsApp:** app → admin → Ajustes.
 - **Cores:** `app/src/lib/tema.ts`.

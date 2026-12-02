@@ -2,10 +2,10 @@
 // Cada cliente ganha nota 1-5 em cada eixo e cai num segmento. Daqui o admin dispara a campanha no WhatsApp.
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { avisar, Botao, Campo, Cartao, Chip, confirmar, estilos, Secao, Tela, Vazio } from "@/components/ui";
-import { dinheiro } from "@/lib/formato";
-import { msgErro, supabase } from "@/lib/supabase";
+import { dinheiro, diaNoFuso } from "@/lib/formato";
+import { Config, msgErro, supabase } from "@/lib/supabase";
 import { cores, fontes } from "@/lib/tema";
 
 type LinhaRFV = {
@@ -35,15 +35,54 @@ export default function RFV() {
   const [editando, setEditando] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
+  const [config, setConfig] = useState<Config | null>(null);
+  // último envio de campanha por cliente (para mostrar "enviado há X dias")
+  const [ultimoEnvio, setUltimoEnvio] = useState<Record<string, string>>({});
 
   const carregar = useCallback(async () => {
     setAtualizando(true);
-    const [r, m] = await Promise.all([supabase.rpc("rfv"), supabase.from("rfv_mensagens").select("*")]);
+    const [r, m, c, e] = await Promise.all([
+      supabase.rpc("rfv"),
+      supabase.from("rfv_mensagens").select("*"),
+      supabase.from("config").select("*").eq("id", 1).single(),
+      supabase.from("rfv_envios").select("cliente_id, enviado_em").order("enviado_em", { ascending: false }).limit(1000),
+    ]);
     if (r.error) avisar("Erro", msgErro(r.error));
     setDados((r.data as LinhaRFV[]) ?? []);
     setMensagens((m.data as MsgSegmento[]) ?? []);
+    setConfig(c.data as Config);
+    // a lista vem do mais novo para o mais antigo: o primeiro de cada cliente é o último envio
+    const mapa: Record<string, string> = {};
+    for (const x of (e.data ?? []) as { cliente_id: string; enviado_em: string }[]) mapa[x.cliente_id] ??= x.enviado_em;
+    setUltimoEnvio(mapa);
     setAtualizando(false);
   }, []);
+
+  const modoPago = config?.whatsapp_modo === "pago";
+
+  // Monta o texto do segmento trocando {nome} e {link}
+  function textoPara(d: LinhaRFV) {
+    const modelo = mensagens.find((m) => m.segmento === d.segmento)?.mensagem ?? "Oi {nome}! Bora agendar seu próximo horário? {link}";
+    return modelo.replace(/\{nome\}/g, d.nome.split(" ")[0]).replace(/\{link\}/g, config?.link_app ?? "");
+  }
+
+  // ENVIO ASSISTIDO (grátis e sem risco): abre o WhatsApp da barbearia com a mensagem
+  // já escrita para esse cliente. O barbeiro só aperta "enviar". Como sai do WhatsApp
+  // normal, para um cliente por vez, não tem custo nem cara de disparo em massa.
+  async function enviarAssistido(d: LinhaRFV) {
+    if (!d.telefone) return avisar("Cliente sem WhatsApp cadastrado");
+    await Linking.openURL(`https://wa.me/${d.telefone}?text=${encodeURIComponent(textoPara(d))}`);
+    // registra para a campanha automática não repetir e para mostrar "enviado hoje"
+    await supabase.rpc("registrar_envio_rfv", { p_cliente: d.cliente_id, p_segmento: d.segmento });
+    setUltimoEnvio((u) => ({ ...u, [d.cliente_id]: new Date().toISOString() }));
+  }
+
+  // "hoje", "há 3 dias"...
+  function haQuanto(iso?: string) {
+    if (!iso) return null;
+    const dias = Math.round((+new Date(diaNoFuso(new Date())) - +new Date(diaNoFuso(new Date(iso)))) / 86400000);
+    return dias <= 0 ? "enviado hoje" : `enviado há ${dias} dia${dias > 1 ? "s" : ""}`;
+  }
   useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
 
   const contagem = useMemo(() => {
@@ -61,13 +100,15 @@ export default function RFV() {
   async function enviarCampanha() {
     if (!selecionados.length) return avisar("Escolha ao menos um segmento");
     const total = selecionados.reduce((s, seg) => s + (contagem[seg]?.qtd ?? 0), 0);
-    if (!(await confirmar("Enviar campanha no WhatsApp?",
-      `Segmentos: ${selecionados.join(", ")} (até ${total} clientes). Quem já recebeu recentemente ou já tem horário marcado é pulado.`))) return;
+    if (!(await confirmar(modoPago ? "Enviar campanha no WhatsApp?" : "Enviar campanha como notificação?",
+      `Segmentos: ${selecionados.join(", ")} (até ${total} clientes). Quem já recebeu recentemente ou já tem horário marcado é pulado.` +
+      (modoPago ? "" : "\n\nModo grátis: chega como notificação no celular e na aba Avisos. Para WhatsApp, use o botão de cada cliente na lista.")))) return;
     setEnviando(true);
     const { data, error } = await supabase.rpc("enfileirar_campanha_rfv", { p_segmentos: selecionados });
     if (!error) await supabase.functions.invoke("whatsapp-dispatch").catch(() => {});
     setEnviando(false);
-    avisar(error ? "Erro" : "Campanha enviada 🚀", error ? msgErro(error) : `${data} mensagem(ns) na fila do WhatsApp.`);
+    avisar(error ? "Erro" : "Campanha enviada 🚀",
+      error ? msgErro(error) : `${data} cliente(s) ${modoPago ? "na fila do WhatsApp" : "notificados no app"}.`);
   }
 
   async function salvarMensagem(m: MsgSegmento) {
@@ -110,7 +151,8 @@ export default function RFV() {
         })}
       </View>
 
-      <Botao titulo={`Enviar campanha (${selecionados.length} segmento(s))`} icone="logo-whatsapp"
+      <Botao titulo={`${modoPago ? "Enviar no WhatsApp" : "Enviar como notificação"} (${selecionados.length} segmento(s))`}
+        icone={modoPago ? "logo-whatsapp" : "notifications"}
         onPress={enviarCampanha} carregando={enviando} desabilitado={!selecionados.length} style={{ marginTop: 16 }} />
 
       <Secao titulo={filtro ? `Clientes — ${filtro}` : "Todos os clientes"}>
@@ -122,17 +164,25 @@ export default function RFV() {
               <Text style={[fontes.legenda, { flex: 1, textAlign: "center" }]}>Visitas</Text>
               <Text style={[fontes.legenda, { flex: 1.3, textAlign: "right" }]}>Valor</Text>
               <Text style={[fontes.legenda, { flex: 1, textAlign: "right" }]}>R-F-V</Text>
+              <View style={{ width: 44 }} />
             </View>
             {visiveis.map((d) => (
               <View key={d.cliente_id} style={[estilos.linha, { padding: 12, borderBottomWidth: 1, borderColor: cores.borda }]}>
                 <View style={{ flex: 2 }}>
                   <Text style={[fontes.corpo, { fontWeight: "600" }]} numberOfLines={1}>{d.nome}</Text>
                   <Text style={{ color: SEGMENTOS[d.segmento]?.cor ?? cores.textoSuave, fontSize: 12 }}>{d.segmento}</Text>
+                  {haQuanto(ultimoEnvio[d.cliente_id]) && (
+                    <Text style={[fontes.legenda, { fontSize: 11 }]}>✓ {haQuanto(ultimoEnvio[d.cliente_id])}</Text>
+                  )}
                 </View>
                 <Text style={[fontes.corpo, { flex: 1, textAlign: "center" }]}>{d.recencia_dias}</Text>
                 <Text style={[fontes.corpo, { flex: 1, textAlign: "center" }]}>{d.frequencia}</Text>
                 <Text style={[fontes.corpo, { flex: 1.3, textAlign: "right" }]}>{dinheiro(d.valor)}</Text>
                 <Text style={{ flex: 1, textAlign: "right", color: cores.dourado, fontWeight: "800" }}>{d.r}{d.f}{d.v}</Text>
+                {/* envio assistido pelo WhatsApp da barbearia */}
+                <View style={{ width: 44, alignItems: "flex-end" }}>
+                  <Botao titulo="" icone="logo-whatsapp" variante="texto" pequeno onPress={() => enviarAssistido(d)} />
+                </View>
               </View>
             ))}
           </Cartao>

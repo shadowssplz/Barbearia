@@ -34,6 +34,13 @@
         {
           "asyncRoutes": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#D4AF37",
+          "defaultChannel": "avisos"
+        }
       ]
     ],
     "scheme": "barbearia",

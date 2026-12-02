@@ -17,7 +17,8 @@ where jobname in ('barbearia-faltas', 'barbearia-whatsapp', 'barbearia-rfv');
 --    a vaga vai para o próximo cliente e o faltante recebe os dias livres.
 select cron.schedule('barbearia-faltas', '* * * * *', $$ select public.marcar_faltas(); $$);
 
--- 2) A cada minuto: envia o que estiver na fila do WhatsApp
+-- 2) A cada minuto: envia a fila do WhatsApp (respeitando a janela de 24h no modo grátis)
+--    e as notificações push
 select cron.schedule('barbearia-whatsapp', '* * * * *', $$
   select net.http_post(
     url     := 'https://SEU_PROJECT_REF.supabase.co/functions/v1/whatsapp-dispatch',
@@ -28,6 +29,7 @@ $$);
 
 -- 3) Toda segunda às 10h (horário de Brasília = 13h UTC): campanha RFV automática
 --    para os segmentos que mais precisam de um empurrão.
+--    Modo grátis: chega como notificação no app/push. Modo pago: WhatsApp (template).
 select cron.schedule('barbearia-rfv', '0 13 * * 1', $$
   select public.enfileirar_campanha_rfv(array['Em risco','Não pode perder','Hibernando','Novos']);
 $$);

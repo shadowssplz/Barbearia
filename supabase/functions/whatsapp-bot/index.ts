@@ -121,6 +121,15 @@ async function processar(telefone: string, texto: string) {
     return;
   }
 
+  // MODO GRÁTIS: o cliente acabou de falar com a gente, então a "janela de 24h" da Meta
+  // está aberta. Gravamos o horário para o disparador saber que pode mandar WhatsApp
+  // sem custo (dentro da faixa grátis) até 24h depois desta mensagem.
+  await sb.from("janela_whatsapp").upsert({
+    telefone: perfil.telefone,          // como está no cadastro (com o 9)
+    wa_id: telefone,                    // como a Meta mandou (às vezes sem o 9)
+    ultima_msg_cliente: new Date().toISOString(),
+  });
+
   const s = await carregarSessao(telefone);
   const t = normal(texto);
   const primeiroNome = perfil.nome.split(" ")[0] || "cliente";

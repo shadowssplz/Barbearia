@@ -1,6 +1,7 @@
 // Contexto de login: guarda a sessão e o perfil (cliente ou admin) para o app inteiro
 import { Session } from "@supabase/supabase-js";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { removerPush } from "./push";
 import { Perfil, supabase } from "./supabase";
 
 type Ctx = {
@@ -46,7 +47,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       value={{
         sessao, perfil, carregando,
         recarregarPerfil: () => buscarPerfil(sessao),
-        sair: async () => { await supabase.auth.signOut(); setPerfil(null); },
+        sair: async () => {
+          // desliga o push deste celular antes de sair (o próximo usuário não recebe avisos do anterior)
+          if (perfil) await removerPush(perfil.id).catch(() => {});
+          await supabase.auth.signOut();
+          setPerfil(null);
+        },
       }}>
       {children}
     </SessaoContext.Provider>

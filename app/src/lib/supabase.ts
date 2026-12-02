@@ -23,7 +23,10 @@ export const supabase = createClient(url || "https://exemplo.supabase.co", anonK
 });
 
 // ---------- Tipos das tabelas usadas nas telas ----------
-export type Perfil = { id: string; nome: string; telefone: string | null; role: "cliente" | "admin"; faltas: number };
+export type Perfil = {
+  id: string; nome: string; telefone: string | null; role: "cliente" | "admin"; faltas: number;
+  push_token?: string | null; // "endereço" do celular para notificação push (ver lib/push.ts)
+};
 export type Servico = { id: string; nome: string; descricao: string | null; preco: number; duracao_min: number; ordem: number; ativo: boolean };
 export type Barbeiro = { id: string; nome: string; ativo: boolean };
 export type StatusAgendamento = "agendado" | "confirmado" | "em_atendimento" | "concluido" | "cancelado" | "falta";
@@ -38,6 +41,7 @@ export type Config = {
   id: number; nome_barbearia: string; fuso: string; intervalo_slot_min: number; tolerancia_min: number;
   atraso_max_min: number; dias_sugestao: number; horario_referencia: string | null;
   rfv_janela_dias: number; rfv_intervalo_dias: number; link_app: string | null;
+  whatsapp_modo: "gratis" | "pago"; // gratis = WhatsApp só com janela de 24h aberta
 };
 export type Notificacao = { id: string; titulo: string; mensagem: string; dados: any; lida: boolean; criado_em: string };
 
