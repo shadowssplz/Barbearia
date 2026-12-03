@@ -7,7 +7,7 @@
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp)
 ![Instagram](https://img.shields.io/badge/Instagram-API-E4405F?logo=instagram)
 
-Sistema completo para a **T. A Barbearia** (Fortaleza-CE): **site, app Android e app iOS** a partir de um único código,
+Sistema completo para a **T. A Barbearia** (Fortim-CE): **site, app Android e app iOS** a partir de um único código,
 **bot de WhatsApp** que agenda, remarca e cancela, **regra automática de falta** (no-show) que repassa a vaga para o
 próximo cliente, **segmentação RFV** (Recência, Frequência, Valor) e uma home com **fotos que o admin troca pelo app**
 e as **últimas postagens do Instagram**.

@@ -125,7 +125,7 @@ export function SiteHome() {
               <View style={{ flex: 1, maxWidth: 640 }}>
                 <Text accessibilityRole="header" style={{ fontFamily: familia.letreiro, color: cores.branco,
                   fontSize: largo ? 64 : 40, lineHeight: largo ? 68 : 44 }}>
-                  Barbearia com hora marcada em Fortaleza
+                  Barbearia com hora marcada em Fortim
                 </Text>
                 <Text style={[fontes.corpo, { fontSize: largo ? 19 : 16, lineHeight: largo ? 29 : 24, marginTop: 18, color: "#EDEDED" }]}>
                   {config?.sobre ?? "Corte, barba, luzes e pigmentação. Chegou no horário, sentou na cadeira."}
@@ -244,7 +244,7 @@ export function SiteHome() {
             </View>
             <View style={{ flex: 1 }}>
               <Titulo>Contato</Titulo>
-              <Text style={[fontes.corpo, { fontSize: 17, lineHeight: 26 }]}>{config?.endereco ?? "Fortaleza, CE"}</Text>
+              <Text style={[fontes.corpo, { fontSize: 17, lineHeight: 26 }]}>{config?.endereco ?? "Fortim, CE"}</Text>
               <View style={{ gap: 2, marginTop: 12 }}>
                 {config?.endereco ? <Contato icone="map-outline" texto="Abrir no mapa"
                   url={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(config.endereco)}`} /> : null}

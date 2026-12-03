@@ -5,7 +5,7 @@
 -- =====================================================================
 
 alter table public.config
-  add column if not exists endereco          text,   -- ex.: "Rua X, 123 — Bairro, Fortaleza-CE"
+  add column if not exists endereco          text,   -- ex.: "Rua X, 123 — Bairro, Fortim-CE"
   add column if not exists instagram         text,   -- só o usuário, sem @ (ex.: tabarbearia)
   add column if not exists whatsapp_contato  text,   -- número para falar com a barbearia (55 + DDD + número)
   add column if not exists sobre             text;   -- 1 ou 2 frases sobre a barbearia
