@@ -58,7 +58,7 @@ e as **últimas postagens do Instagram**.
 **Front:** Expo SDK 58 · React Native · Expo Router · TypeScript · react-native-web · DM Serif Display + Archivo
 **Back:** Supabase (PostgreSQL, Auth, RLS, Storage, pg_cron, pg_net, Edge Functions em Deno)
 **Integrações:** WhatsApp Cloud API (Meta) · Instagram API · Expo Push Notifications
-**Deploy:** Vercel ou GitHub Pages (site) · EAS Build (lojas)
+**Deploy:** Cloudflare Workers (site) · EAS Build (lojas)
 
 ## 👤 Autor
 
@@ -237,6 +237,11 @@ npx expo start --dev-client
 ```
 
 ### 9) Publicar o site
+
+**Cloudflare (recomendado, grátis e permite uso comercial):** em *Workers & Pages → Create application*, conecte o
+GitHub e escolha o repositório. Configuração: **Root directory** `app` · **Build command** `npx expo export --platform web` ·
+**Deploy command** `npx wrangler deploy` · variáveis de build `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` e
+`NODE_VERSION=22`. O `app/wrangler.jsonc` já publica a pasta `dist` como SPA.
 
 **Vercel** (grátis): importe o repositório, **Root Directory** = `app`, variáveis `EXPO_PUBLIC_SUPABASE_URL` e
 `EXPO_PUBLIC_SUPABASE_ANON_KEY` → Deploy (o `vercel.json` já está pronto). Depois coloque o endereço em

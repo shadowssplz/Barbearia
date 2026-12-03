@@ -1,0 +1,13 @@
+// Configuração do Cloudflare (Workers com arquivos estáticos).
+// O site é só HTML/JS pronto (gerado por "npx expo export --platform web" na pasta dist);
+// toda a lógica fica no Supabase. Por isso não há código de servidor aqui, só os arquivos.
+{
+  "name": "tabarbearia",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // SPA: qualquer endereço que não seja arquivo (ex.: /agendar, /rfv) abre o index.html,
+    // e o expo-router decide a tela. Sem isso, apertar F5 em /agendar daria "não encontrado".
+    "not_found_handling": "single-page-application"
+  }
+}
