@@ -43,7 +43,7 @@ export function PainelSite() {
   }
 
   async function remover(f: Foto) {
-    if (!(await confirmar("Apagar esta foto?", "Ela sai do topo do site e do app."))) return;
+    if (!(await confirmar("Apagar esta foto?", "Ela sai do topo do site e do app.", { sim: "Apagar", nao: "Voltar", perigo: true }))) return;
     try { await apagarFoto(f); await carregar(); } catch (e) { avisar("Erro", msgErro(e)); }
   }
 

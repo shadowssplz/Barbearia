@@ -45,6 +45,9 @@ export type Config = {
   // vitrine (home): editáveis em Ajustes
   endereco: string | null; instagram: string | null; whatsapp_contato: string | null; sobre: string | null;
   historia: string | null; // texto da seção "Quem somos"
+  // RFV: 'simples' = 4 segmentos com regras fixas (poucos clientes); 'completo' = os 9 por quintis
+  rfv_modo: "simples" | "completo";
+  rfv_dias_ativo: number; // no modo simples, quem veio até X dias conta como cliente ativo
 };
 export type Notificacao = { id: string; titulo: string; mensagem: string; dados: any; lida: boolean; criado_em: string };
 

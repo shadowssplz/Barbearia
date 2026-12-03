@@ -27,8 +27,9 @@ export default function AgendaAdmin() {
   useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
   useEffect(() => { const t = setInterval(carregar, 60000); return () => clearInterval(t); }, [carregar]); // atualiza a cada 1 min
 
-  async function acao(fn: string, id: string, pergunta?: string) {
-    if (pergunta && !(await confirmar(pergunta))) return;
+  // pergunta = [título, detalhe, texto do botão]; ações destrutivas pedem confirmação antes
+  async function acao(fn: string, id: string, pergunta?: [string, string, string]) {
+    if (pergunta && !(await confirmar(pergunta[0], pergunta[1], { sim: pergunta[2], nao: "Voltar", perigo: true }))) return;
     const args = fn === "cancelar_agendamento" ? { p_id: id, p_motivo: "Cancelado pela barbearia" } : { p_id: id };
     const { data, error } = await supabase.rpc(fn, args);
     if (error) return avisar("Erro", msgErro(error));
@@ -108,9 +109,9 @@ export default function AgendaAdmin() {
                 {["agendado", "confirmado"].includes(a.status) && (
                   <>
                     <Botao titulo="Falta" variante="perigo" pequeno
-                      onPress={() => acao("registrar_falta", a.id, `Marcar falta de ${a.profiles?.nome}? A vaga vai para o próximo cliente e ele recebe os dias livres.`)} />
+                      onPress={() => acao("registrar_falta", a.id, [`Marcar falta de ${a.profiles?.nome}?`, "A vaga vai para o próximo cliente e ele recebe os dias livres nesse horário.", "Marcar falta"])} />
                     <Botao titulo="Cancelar" variante="texto" pequeno
-                      onPress={() => acao("cancelar_agendamento", a.id, "Cancelar este agendamento?")} />
+                      onPress={() => acao("cancelar_agendamento", a.id, [`Cancelar o horário de ${a.profiles?.nome}?`, "O cliente é avisado e a vaga é oferecida para a lista de espera.", "Cancelar horário"])} />
                   </>
                 )}
                 {a.profiles?.telefone && (

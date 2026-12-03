@@ -49,7 +49,7 @@ export default function MeusHorarios() {
   }
 
   async function cancelar(a: Agendamento) {
-    if (await confirmar("Cancelar este horário?", "A vaga será liberada para outro cliente."))
+    if (await confirmar("Cancelar este horário?", "A vaga será liberada para outro cliente.", { sim: "Cancelar horário", nao: "Manter", perigo: true }))
       rpc("cancelar_agendamento", { p_id: a.id, p_motivo: "Cancelado pelo app" }, "Horário cancelado. Obrigado por avisar! 🙏");
   }
 

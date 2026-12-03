@@ -5,6 +5,7 @@ import { useFonts } from "expo-font";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
+import { DialogoGlobal } from "@/components/Dialogo";
 import { RegistroPush } from "@/components/RegistroPush";
 import { SessaoProvider } from "@/lib/sessao";
 import { cores } from "@/lib/tema";
@@ -34,6 +35,8 @@ export default function RootLayout() {
         {/* registra o push e trata toques nas notificações (só no celular) */}
         <RegistroPush />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+        {/* caixa de aviso/confirmação centralizada, usada por avisar() e confirmar() */}
+        <DialogoGlobal />
       </SessaoProvider>
     </ThemeProvider>
   );

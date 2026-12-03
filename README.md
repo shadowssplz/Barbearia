@@ -37,7 +37,8 @@ e as **últimas postagens do Instagram**.
 - **Segurança com Row Level Security.** Cliente só enxerga os próprios dados; não consegue virar admin,
   zerar faltas nem mudar preços (testado com papéis reais do Postgres). Upload de fotos restrito ao admin
   por política no Storage.
-- **RFV com quintis (`NTILE(5)`)** e 9 segmentos (Campeões, Leais, Em risco, Perdidos...), mensagens editáveis
+- **RFV em dois modos**: *simples* (4 segmentos com regras fixas, para quando há poucos clientes) e *completo* (quintis `NTILE(5)` e 9 segmentos), desbloqueável pelo admin; mensagens editáveis
+- **Caixa de diálogo própria** (centralizada, nas cores da marca) no lugar do `alert` do navegador, e **dicas (i)** que aparecem ao parar o mouse 1 s em cima
   e anti-spam (não reenvia antes de N dias, pula quem já tem horário marcado).
 - **Outbox pattern.** O banco só enfileira avisos; uma Edge Function envia WhatsApp e push em lote com
   `FOR UPDATE SKIP LOCKED` e retentativas.
@@ -120,6 +121,7 @@ vários barbeiros, política de privacidade pública (`docs/privacidade.html`).
    | 2 | `20261202000001_modo_sem_custo.sql` | WhatsApp grátis (janela de 24h), push, envio assistido |
    | 3 | `20261202000002_vitrine.sql` | Nome, endereço, Instagram e WhatsApp da home |
    | 4 | `20261202000003_site_completo.sql` | Fotos do topo (Storage), Quem somos e cache do Instagram |
+   | 5 | `20261203000001_rfv_simples.sql` | RFV simples (4 segmentos) e o modo de desbloquear os 9 |
 
    Todos podem ser rodados de novo sem problema.
 3. Em **Authentication → Sign In / Providers**: ligue o provedor **Email**. Para testar sem confirmar e-mail,
@@ -266,7 +268,10 @@ o agendamento vira **falta**, conta 1 falta no perfil e:
 **Justificativa:** o cliente pode justificar a falta; ela deixa de contar como "sem justificativa".
 
 **RFV** — **R**ecência (dias desde a última visita) · **F**requência (visitas na janela, padrão 180 dias) ·
-**V**alor (gasto na janela). Cada eixo vira nota 1–5 por quintis e o cliente cai num dos 9 segmentos.
+**V**alor (gasto na janela).
+- **Modo simples (padrão):** 4 segmentos com regras fixas — *Novos* (1ª visita há até 45 dias), *Leais* (2+ visitas, veio há até 45 dias),
+  *Não pode perder* (3+ visitas e sumiu) e *Em risco* (o resto). Os outros 5 aparecem em cinza, com cadeado.
+- **Modo completo:** cada eixo vira nota 1–5 por quintis e o cliente cai num dos 9 segmentos. O admin liga em **RFV → Desbloquear** quando tiver mais clientes e histórico (e pode voltar).
 Mensagens editáveis por segmento (`{nome}`, `{link}`); não reenvia antes de 15 dias.
 
 **Bot do WhatsApp** — reconhece o cliente pelo número cadastrado. Menu:

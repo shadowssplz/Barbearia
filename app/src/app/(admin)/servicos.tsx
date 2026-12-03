@@ -1,8 +1,10 @@
-// Lugar fácil para o admin trocar preços, duração e ativar/desativar categorias
+// Lugar fácil para o admin trocar preços, duração e mostrar/esconder categorias.
+// Chave "Visível": esconde a categoria dos clientes sem perder nada (dá para religar depois).
+// Botão "Excluir": apaga de vez — só funciona se a categoria nunca foi usada em um agendamento.
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { avisar, Botao, Campo, Cartao, confirmar, estilos, Interruptor, Secao, Tela } from "@/components/ui";
+import { avisar, Botao, Campo, Cartao, confirmar, Dica, estilos, Interruptor, Secao, Tela } from "@/components/ui";
 import { msgErro, Servico, supabase } from "@/lib/supabase";
 import { fontes } from "@/lib/tema";
 
@@ -63,9 +65,26 @@ export default function ServicosAdmin() {
     setLinhas(copia.map((l, k) => ({ ...l, ordem: k + 1, alterado: l.alterado || l.ordem !== k + 1 })));
   }
 
+  // Exclui de verdade. Se a categoria já tem agendamentos (ou lista de espera) ligados a ela,
+  // o banco não deixa apagar (erro 23503 = "ainda é usada em outra tabela") para não estragar o
+  // histórico e o RFV. Nesse caso orientamos a só desligar a chave "Visível".
   async function excluir(l: Linha) {
-    if (!(await confirmar(`Desativar "${l.nome}"?`, "Ela some para os clientes, mas o histórico é mantido."))) return;
-    mudar(l.id, { ativo: false });
+    if (!(await confirmar(`Excluir "${l.nome}"?`, "Ela é apagada de vez e não dá para desfazer. Se quiser só tirar do ar por um tempo, use a chave Visível.",
+      { sim: "Excluir", nao: "Voltar", perigo: true }))) return;
+    const { error } = await supabase.from("servicos").delete().eq("id", l.id);
+    if (error?.code === "23503") {
+      const esconder = await confirmar("Essa categoria tem histórico",
+        `"${l.nome}" já foi usada em agendamentos, então não pode ser apagada (o histórico e o RFV dependem dela). Quer escondê-la dos clientes?`,
+        { sim: "Esconder", nao: "Voltar" });
+      if (!esconder) return;
+      const r = await supabase.from("servicos").update({ ativo: false }).eq("id", l.id);
+      if (r.error) return avisar("Erro", msgErro(r.error));
+      avisar("Categoria escondida", "Ela não aparece mais para os clientes. Para voltar, ligue a chave Visível.");
+      return carregar();
+    }
+    if (error) return avisar("Erro", msgErro(error));
+    avisar("Categoria excluída");
+    carregar();
   }
 
   const pendentes = linhas.some((l) => l.alterado);
@@ -80,7 +99,10 @@ export default function ServicosAdmin() {
               <Campo rotulo="Categoria" value={l.nome} onChangeText={(t) => mudar(l.id, { nome: t })} />
             </View>
             <View style={{ alignItems: "center" }}>
-              <Text style={fontes.legenda}>Ativo</Text>
+              <View style={estilos.linha}>
+                <Text style={fontes.legenda}>Visível</Text>
+                <Dica texto="Ligado: a categoria aparece para os clientes no app, no site e no WhatsApp. Desligado: some para os clientes, mas o histórico e o RFV continuam. Dá para religar quando quiser. Lembre de tocar em Salvar." />
+              </View>
               <Interruptor valor={l.ativo} aoMudar={(v) => mudar(l.id, { ativo: v })} />
             </View>
           </View>
@@ -92,7 +114,8 @@ export default function ServicosAdmin() {
             <Botao titulo="▲" variante="texto" pequeno onPress={() => mover(i, -1)} />
             <Botao titulo="▼" variante="texto" pequeno onPress={() => mover(i, 1)} />
             <View style={{ flex: 1 }} />
-            {l.ativo && <Botao titulo="Desativar" variante="perigo" pequeno onPress={() => excluir(l)} />}
+            {!l.ativo && <Text style={[fontes.legenda, { marginRight: 8 }]}>Escondida dos clientes</Text>}
+            <Botao titulo="Excluir" icone="trash-outline" variante="perigo" pequeno onPress={() => excluir(l)} />
           </View>
         </Cartao>
       ))}

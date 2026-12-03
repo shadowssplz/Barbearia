@@ -1,26 +1,88 @@
 // Componentes visuais reaproveitados em todas as telas (tema preto/branco/dourado)
 import { Ionicons } from "@expo/vector-icons";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleProp,
-  StyleSheet, Switch, Text, TextInput, TextInputProps, View, ViewStyle,
+  StyleSheet, Switch, Text, TextInput, TextInputProps, View, ViewInstance, ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Balao, LARGURA_BALAO } from "@/components/Balao";
+import { abrirDialogo } from "@/components/Dialogo";
 import { cores, familia, fontes, larguraMaxima, raio } from "@/lib/tema";
 
-// ---------- Alertas que funcionam também no navegador ----------
+// ---------- Mensagens (aviso e confirmação) ----------
+// Usam a caixa própria do app (components/Dialogo.tsx), centralizada e nas cores da marca.
+// Se por algum motivo ela ainda não estiver montada, cai no alerta padrão do sistema.
 export function avisar(titulo: string, msg = "") {
+  if (abrirDialogo({ titulo, mensagem: msg, tipo: "aviso", responder: () => {} })) return;
   if (Platform.OS === "web") window.alert(msg ? `${titulo}\n\n${msg}` : titulo);
   else Alert.alert(titulo, msg);
 }
 
-export function confirmar(titulo: string, msg = ""): Promise<boolean> {
-  if (Platform.OS === "web") return Promise.resolve(window.confirm(msg ? `${titulo}\n\n${msg}` : titulo));
-  return new Promise((ok) =>
+/** Pergunta sim/não. Ex.: await confirmar("Cancelar?", "A vaga é liberada", { sim: "Cancelar horário", perigo: true }) */
+export function confirmar(titulo: string, msg = "", opcoes: { sim?: string; nao?: string; perigo?: boolean } = {}): Promise<boolean> {
+  return new Promise((ok) => {
+    const abriu = abrirDialogo({
+      titulo, mensagem: msg, tipo: "confirmar", textoSim: opcoes.sim, textoNao: opcoes.nao, perigo: opcoes.perigo, responder: ok,
+    });
+    if (abriu) return;
+    if (Platform.OS === "web") return ok(window.confirm(msg ? `${titulo}\n\n${msg}` : titulo));
     Alert.alert(titulo, msg, [
-      { text: "Não", style: "cancel", onPress: () => ok(false) },
-      { text: "Sim", onPress: () => ok(true) },
-    ]));
+      { text: opcoes.nao ?? "Não", style: "cancel", onPress: () => ok(false) },
+      { text: opcoes.sim ?? "Sim", onPress: () => ok(true) },
+    ]);
+  });
+}
+
+// ---------- Dica (ícone "i" com explicação) ----------
+// No computador: pare o mouse em cima do ícone por 1 segundo e a explicação aparece ao lado.
+// No celular (não tem mouse): toque no ícone e a explicação abre na caixa central.
+export function Dica({ texto, titulo = "Como funciona" }: { texto: string; titulo?: string }) {
+  // posição do balão na janela (null = fechado)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ancora = useRef<ViewInstance>(null);
+
+  // mede onde o ícone está na janela e põe o balão ao lado dele
+  // (à direita; se não couber, à esquerda)
+  const abrir = () => {
+    ancora.current?.measureInWindow((x: number, y: number, w: number) => {
+      const cabeDireita = x + w + 8 + LARGURA_BALAO + 12 < window.innerWidth;
+      setPos({ x: cabeDireita ? x + w + 8 : Math.max(8, x - LARGURA_BALAO - 8), y: Math.max(8, y - 8) });
+    });
+  };
+  const fechar = () => setPos(null);
+  const cancelar = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  useEffect(() => cancelar, []);
+
+  // se a página rolar com o balão aberto, ele fecha (senão ficaria "flutuando" fora do lugar)
+  useEffect(() => {
+    if (!pos || Platform.OS !== "web") return;
+    window.addEventListener("scroll", fechar, true);
+    return () => window.removeEventListener("scroll", fechar, true);
+  }, [pos]);
+
+  return (
+    <View ref={ancora} style={{ marginLeft: 6 }}>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={`Explicação: ${texto}`}
+        // mouse: espera 1 s parado em cima antes de mostrar
+        onHoverIn={() => { cancelar(); timer.current = setTimeout(abrir, 1000); }}
+        onHoverOut={() => { cancelar(); fechar(); }}
+        // celular: abre a caixa central (não tem mouse para o balão lateral)
+        // computador: clicar também abre/fecha na hora, sem esperar 1 s
+        onPress={() => {
+          cancelar();
+          if (Platform.OS !== "web") return avisar(titulo, texto);
+          pos ? fechar() : abrir();
+        }}
+        hitSlop={8}>
+        <Ionicons name={pos ? "information-circle" : "information-circle-outline"} size={17}
+          color={pos ? cores.dourado : cores.textoSuave} />
+      </Pressable>
+      {pos && <Balao texto={texto} x={pos.x} y={pos.y} />}
+    </View>
+  );
 }
 
 // ---------- Estrutura de tela ----------
@@ -64,11 +126,13 @@ export function Cartao({ children, style, destaque }: { children: ReactNode; sty
   return <View style={[estilos.cartao, destaque && { borderColor: cores.dourado }, style]}>{children}</View>;
 }
 
-export function Secao({ titulo, children, acao }: { titulo: string; children: ReactNode; acao?: ReactNode }) {
+export function Secao({ titulo, children, acao, dica }: { titulo: string; children: ReactNode; acao?: ReactNode; dica?: string }) {
   return (
     <View style={{ marginTop: 22 }}>
       <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-        <Text style={[fontes.subtitulo, { flex: 1 }]}>{titulo}</Text>
+        <Text style={fontes.subtitulo}>{titulo}</Text>
+        {dica ? <Dica texto={dica} titulo={titulo} /> : null}
+        <View style={{ flex: 1 }} />
         {acao}
       </View>
       {children}
@@ -116,10 +180,13 @@ export function Chip({ texto, ativo, onPress, cor }: { texto: string; ativo?: bo
 }
 
 // ---------- Campos ----------
-export function Campo({ rotulo, ...props }: TextInputProps & { rotulo: string }) {
+export function Campo({ rotulo, dica, ...props }: TextInputProps & { rotulo: string; dica?: string }) {
   return (
     <View style={{ marginBottom: 14, flex: 1 }}>
-      <Text style={[fontes.legenda, { marginBottom: 6 }]}>{rotulo}</Text>
+      <View style={[estilos.linha, { marginBottom: 6 }]}>
+        <Text style={[fontes.legenda, { flexShrink: 1 }]}>{rotulo}</Text>
+        {dica ? <Dica texto={dica} /> : null}
+      </View>
       <TextInput placeholderTextColor="#5A5A5A" {...props} style={[estilos.campo, props.style]} />
     </View>
   );

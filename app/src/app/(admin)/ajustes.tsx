@@ -3,7 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { PainelSite } from "@/components/PainelSite";
-import { avisar, Botao, Campo, Cartao, Chip, estilos, Interruptor, Secao, Tela } from "@/components/ui";
+import { avisar, Botao, Campo, Cartao, Chip, Dica, estilos, Interruptor, Secao, Tela } from "@/components/ui";
 import { dataHora, hoje, normalizarTelefone } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
 import { Barbeiro, Config, msgErro, supabase } from "@/lib/supabase";
@@ -12,6 +12,21 @@ import { cores, fontes } from "@/lib/tema";
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 type Horario = { dia_semana: number; abre: string; fecha: string; almoco_inicio: string | null; almoco_fim: string | null; aberto: boolean };
 type Bloqueio = { id: string; barbeiro_id: string | null; inicio: string; fim: string; motivo: string | null };
+
+// Explicações do ícone (i) de cada regra. Escritas para o dono da barbearia, sem termos técnicos.
+const DICAS: Record<string, string> = {
+  nome_barbearia: "Nome que aparece no topo do site, do app e nas mensagens do WhatsApp.",
+  link_app: "Endereço do site/app. Vai no fim das mensagens (campanhas e avisos) para o cliente tocar e agendar direto.",
+  tolerancia_min: "Quanto tempo o sistema espera depois do horário marcado. Passou disso sem o cliente chegar nem avisar, vira falta e o horário é oferecido ao próximo da lista de espera. Ex.: 10 → o corte das 14:00 vira falta às 14:10.",
+  atraso_max_min: "Se o cliente avisar pelo app ou pelo WhatsApp que vai atrasar, ganha até esses minutos a mais, somados à tolerância. Ex.: tolerância 10 + 15 → o horário das 14:00 fica guardado até 14:25.",
+  intervalo_slot_min: "De quanto em quanto tempo aparecem os horários para agendar. Ex.: 30 → 09:00, 09:30, 10:00… Mínimo de 5.",
+  dias_sugestao: "Quando alguém falta, recebe uma lista de dias com o mesmo horário livre para remarcar. Este número diz até quantos dias para frente o sistema procura. Ex.: 14 → próximas duas semanas.",
+  horario_referencia: "Horário usado nessa lista de dias livres enviada a quem faltou. Deixe vazio para usar o mesmo horário que a pessoa perdeu, ou fixe um (ex.: 14:00) se quiser encaixar faltantes sempre num horário mais tranquilo.",
+  rfv_janela_dias: "Período olhado para contar quantas vezes o cliente veio e quanto gastou. Ex.: 180 → últimos 6 meses. Visitas mais antigas não contam.",
+  rfv_intervalo_dias: "Depois de receber uma campanha do RFV, o cliente fica esse número de dias sem receber outra. Evita incomodar e evita cara de spam.",
+  rfv_dias_ativo: "Usado no RFV simples (4 grupos). Quem veio até esse número de dias atrás é cliente ativo (Novos ou Leais). Passou disso, vai para Em risco ou Não pode perder. Ex.: 45 → um mês e meio.",
+  whatsapp_modo: "Grátis: o WhatsApp só responde quem mandou mensagem para o bot nas últimas 24h; os outros avisos chegam como notificação no celular e na aba Avisos. Pago: a barbearia também pode puxar conversa (avisos de falta e campanhas), mas a Meta cobra por mensagem e exige modelo aprovado.",
+};
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : "");
 const horaValida = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
@@ -54,6 +69,7 @@ export default function Ajustes() {
       intervalo_slot_min: Math.max(5, inteiro("intervalo_slot_min")), dias_sugestao: inteiro("dias_sugestao"),
       horario_referencia: cfg.horario_referencia ? cfg.horario_referencia.slice(0, 5) : null,
       rfv_janela_dias: inteiro("rfv_janela_dias"), rfv_intervalo_dias: inteiro("rfv_intervalo_dias"),
+      rfv_dias_ativo: Math.max(1, inteiro("rfv_dias_ativo")),
       whatsapp_modo: cfg.whatsapp_modo === "pago" ? "pago" : "gratis",
       // vitrine (home do site/app); vazio vira null para a seção sumir da home
       endereco: cfg.endereco?.trim() || null,
@@ -104,13 +120,13 @@ export default function Ajustes() {
   }
 
   const campoCfg = (rotulo: string, chave: string, numero = true) => (
-    <Campo rotulo={rotulo} value={cfg[chave] ?? ""} keyboardType={numero ? "number-pad" : "default"}
+    <Campo rotulo={rotulo} dica={DICAS[chave]} value={cfg[chave] ?? ""} keyboardType={numero ? "number-pad" : "default"}
       onChangeText={(t) => setCfg({ ...cfg, [chave]: t })} />
   );
 
   return (
     <Tela titulo="Ajustes" subtitulo={`Logado como ${perfil?.nome}`}>
-      <Secao titulo="Regras de atendimento">
+      <Secao titulo="Regras de atendimento" dica="Aqui ficam as regras que o app, o site e o bot do WhatsApp seguem sozinhos: quanto esperar um atraso, quando virar falta, quais horários oferecer e como funcionam as campanhas do RFV. Passe o mouse (ou toque) no ícone de cada campo para ver o que ele faz.">
         <Cartao>
           {campoCfg("Nome da barbearia", "nome_barbearia", false)}
           {campoCfg("Link do app/site (vai nas mensagens)", "link_app", false)}
@@ -122,16 +138,20 @@ export default function Ajustes() {
             {campoCfg("Intervalo entre horários (min)", "intervalo_slot_min")}
             {campoCfg("Dias sugeridos ao faltante", "dias_sugestao")}
           </View>
-          <Campo rotulo="Horário estipulado p/ sugerir ao faltante (vazio = o mesmo que ele perdeu)"
+          <Campo rotulo="Horário estipulado p/ sugerir ao faltante (vazio = o mesmo que ele perdeu)" dica={DICAS.horario_referencia}
             value={hhmm(cfg.horario_referencia ?? "")} placeholder="Ex: 14:00"
             onChangeText={(t) => setCfg({ ...cfg, horario_referencia: t })} />
           <View style={[estilos.linha, { gap: 10 }]}>
             {campoCfg("RFV: janela (dias)", "rfv_janela_dias")}
             {campoCfg("RFV: reenvio após (dias)", "rfv_intervalo_dias")}
           </View>
+          {campoCfg("RFV: cliente ativo até (dias sem vir)", "rfv_dias_ativo")}
 
           {/* Modo do WhatsApp: decide se a barbearia pode "puxar conversa" (pago) ou só responder (grátis) */}
-          <Text style={[fontes.legenda, { marginBottom: 6 }]}>Envio pelo WhatsApp</Text>
+          <View style={[estilos.linha, { marginBottom: 6 }]}>
+            <Text style={fontes.legenda}>Envio pelo WhatsApp</Text>
+            <Dica texto={DICAS.whatsapp_modo} titulo="Envio pelo WhatsApp" />
+          </View>
           <View style={estilos.grade}>
             <Chip texto="Grátis — só responde" ativo={cfg.whatsapp_modo !== "pago"}
               onPress={() => setCfg({ ...cfg, whatsapp_modo: "gratis" })} />

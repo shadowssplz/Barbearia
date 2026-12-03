@@ -1,7 +1,13 @@
 // RFV: Recência (há quantos dias veio), Frequência (quantas vezes) e Valor (quanto gastou).
 // Cada cliente ganha nota 1-5 em cada eixo e cai num segmento. Daqui o admin dispara a campanha no WhatsApp.
+//
+// Dois modos (coluna config.rfv_modo):
+//  - simples  : só 4 segmentos com regras fixas (bom com poucos clientes). Os outros 5 aparecem
+//               em cinza, com cadeado, até o admin desbloquear.
+//  - completo : os 9 segmentos por notas 1-5 (bom quando já há bastante cliente e histórico).
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { Linking, Text, View } from "react-native";
 import { avisar, Botao, Campo, Cartao, Chip, confirmar, estilos, Secao, Tela, Vazio } from "@/components/ui";
 import { dinheiro, diaNoFuso } from "@/lib/formato";
@@ -14,7 +20,17 @@ type LinhaRFV = {
 };
 type MsgSegmento = { segmento: string; mensagem: string; ativo: boolean };
 
-// ordem e explicação de cada segmento
+// Os 4 segmentos do modo simples, na ordem em que aparecem
+const SIMPLES = ["Leais", "Novos", "Não pode perder", "Em risco"];
+// Explicação deles no modo simples (regras fixas; {d} = dias de cliente ativo)
+const DICA_SIMPLES: Record<string, string> = {
+  "Leais": "2 ou mais visitas e voltou nos últimos {d} dias",
+  "Novos": "Primeira visita, nos últimos {d} dias",
+  "Não pode perder": "Vinha bastante (3+ vezes) e sumiu há mais de {d} dias",
+  "Em risco": "Não aparece há mais de {d} dias",
+};
+
+// ordem e explicação de cada segmento (modo completo)
 const SEGMENTOS: Record<string, { cor: string; dica: string }> = {
   "Campeões": { cor: "#D4AF37", dica: "Vêm sempre, recentemente e gastam bem" },
   "Leais": { cor: "#E8C766", dica: "Frequentes, base fiel" },
@@ -59,6 +75,28 @@ export default function RFV() {
   }, []);
 
   const modoPago = config?.whatsapp_modo === "pago";
+  const simples = (config?.rfv_modo ?? "simples") === "simples";
+  const bloqueado = (seg: string) => simples && !SIMPLES.includes(seg);
+  // no simples: primeiro os 4 ativos, depois os bloqueados; no completo: ordem normal
+  const ordem = simples
+    ? [...SIMPLES, ...Object.keys(SEGMENTOS).filter((x) => !SIMPLES.includes(x))]
+    : Object.keys(SEGMENTOS);
+
+  // Troca entre simples e completo (salva na config; o banco recalcula na hora)
+  async function trocarModo() {
+    const indo = simples ? "completo" : "simples";
+    const ok = await confirmar(
+      simples ? "Desbloquear os 9 segmentos?" : "Voltar para o RFV simples?",
+      simples
+        ? "Os clientes passam a ser separados por notas de 1 a 5, comparando uns com os outros. Funciona melhor com bastante cliente e alguns meses de histórico. Dá para voltar quando quiser."
+        : "Os clientes voltam a ser separados em só 4 grupos (Leais, Novos, Não pode perder e Em risco).",
+      { sim: simples ? "Desbloquear" : "Voltar ao simples", nao: "Cancelar" });
+    if (!ok) return;
+    const { error } = await supabase.from("config").update({ rfv_modo: indo }).eq("id", 1);
+    if (error) return avisar("Erro", msgErro(error));
+    setSelecionados([]); setFiltro(null);
+    carregar();
+  }
 
   // Monta o texto do segmento trocando {nome} e {link}
   function textoPara(d: LinhaRFV) {
@@ -122,13 +160,26 @@ export default function RFV() {
     <Tela titulo="RFV" subtitulo="Recência · Frequência · Valor" aoAtualizar={carregar} atualizando={atualizando}>
       {/* resumo por segmento: toque para filtrar, marque para a campanha */}
       <View style={[estilos.grade, { gap: 10, marginTop: 6 }]}>
-        {Object.entries(SEGMENTOS).map(([seg, info]) => {
+        {ordem.map((seg) => {
+          const info = SEGMENTOS[seg];
           const c = contagem[seg];
           const marcado = selecionados.includes(seg);
+          // segmento bloqueado: cartão cinza com cadeado, sem ações
+          if (bloqueado(seg)) return (
+            <Cartao key={seg} style={{ flexGrow: 1, flexBasis: 200, marginBottom: 0, borderLeftWidth: 4, borderLeftColor: cores.borda, opacity: 0.45 }}>
+              <View style={estilos.linha}>
+                <Text style={[fontes.corpo, { fontWeight: "700", flex: 1, color: cores.textoSuave }]}>{seg}</Text>
+                <Ionicons name="lock-closed" size={16} color={cores.textoSuave} />
+              </View>
+              <Text style={fontes.legenda}>{info.dica}</Text>
+              <Text style={[fontes.legenda, { marginTop: 8 }]}>Libera com mais clientes e histórico</Text>
+            </Cartao>
+          );
+          const dica = simples ? DICA_SIMPLES[seg].replace("{d}", String(config?.rfv_dias_ativo ?? 45)) : info.dica;
           return (
             <Cartao key={seg} destaque={filtro === seg} style={{ flexGrow: 1, flexBasis: 200, marginBottom: 0, borderLeftWidth: 4, borderLeftColor: info.cor }}>
               <Text style={[fontes.corpo, { fontWeight: "700" }]}>{seg}</Text>
-              <Text style={fontes.legenda}>{info.dica}</Text>
+              <Text style={fontes.legenda}>{dica}</Text>
               <Text style={{ color: info.cor, fontSize: 22, fontWeight: "800", marginTop: 6 }}>{c?.qtd ?? 0}</Text>
               <Text style={fontes.legenda}>{dinheiro(c?.valor ?? 0)}</Text>
               <View style={[estilos.grade, { marginTop: 8 }]}>
@@ -154,6 +205,20 @@ export default function RFV() {
       <Botao titulo={`${modoPago ? "Enviar no WhatsApp" : "Enviar como notificação"} (${selecionados.length} segmento(s))`}
         icone={modoPago ? "logo-whatsapp" : "notifications"}
         onPress={enviarCampanha} carregando={enviando} desabilitado={!selecionados.length} style={{ marginTop: 16 }} />
+
+      {/* liga/desliga os segmentos bloqueados */}
+      <Cartao style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Ionicons name={simples ? "lock-closed-outline" : "lock-open-outline"} size={22} color={cores.dourado} />
+        <View style={{ flex: 1 }}>
+          <Text style={[fontes.corpo, { fontWeight: "700" }]}>{simples ? "RFV simples: 4 segmentos" : "RFV completo: 9 segmentos"}</Text>
+          <Text style={fontes.legenda}>
+            {simples
+              ? "Os segmentos em cinza ficam bloqueados até a barbearia ter mais clientes e alguns meses de histórico."
+              : "Clientes separados por notas de 1 a 5. Se os grupos ficarem vazios ou mudando muito, volte para o simples."}
+          </Text>
+        </View>
+        <Botao titulo={simples ? "Desbloquear" : "Voltar ao simples"} variante="contorno" pequeno onPress={trocarModo} />
+      </Cartao>
 
       <Secao titulo={filtro ? `Clientes — ${filtro}` : "Todos os clientes"}>
         {visiveis.length === 0 ? <Vazio texto="O RFV aparece quando houver atendimentos concluídos." icone="stats-chart-outline" /> : (

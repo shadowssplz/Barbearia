@@ -44,6 +44,7 @@ São dois arquivos, rodados em ordem:
 | `20261202000001_modo_sem_custo.sql` | Modo grátis do WhatsApp, push e envio assistido do RFV |
 | `20261202000002_vitrine.sql` | Nome, endereço, Instagram, WhatsApp e frase da home |
 | `20261202000003_site_completo.sql` | Fotos do topo (bucket `vitrine`), texto de Quem somos, cache do Instagram |
+| `20261203000001_rfv_simples.sql` | `config.rfv_modo` (simples/completo), `config.rfv_dias_ativo` e a nova `rfv()` |
 
 ### 2.1 Tabelas (onde cada dado mora)
 
@@ -164,6 +165,10 @@ nenhuma mensagem é enviada duas vezes.
 
   Depois `NTILE(5)` divide os clientes em 5 grupos iguais em cada eixo (nota 1 a 5; 5 = melhor) e um
   `CASE` traduz a combinação em segmento (ex.: R≥4, F≥4, V≥4 → *Campeões*).
+  Isso vale no modo **completo**. No modo **simples** (`config.rfv_modo = 'simples'`, o padrão) o `CASE`
+  usa regras fixas e só 4 segmentos: *Novos*, *Leais*, *Não pode perder* e *Em risco*, com
+  `config.rfv_dias_ativo` (45) como limite de "veio há pouco". Com poucos clientes, comparar uns com os
+  outros por quintis fica instável; por isso o simples é o padrão até o admin desbloquear.
 - `enfileirar_campanha_rfv(segmentos)` — modo grátis: cria notificação/push; modo pago: WhatsApp.
 - `registrar_envio_rfv(cliente, segmento)` — o app chama quando o admin usa o envio assistido.
 
@@ -267,7 +272,9 @@ app/src/
 │   ├── site.tsx               ← menu fixo com conta, carrossel de fotos, grade do Instagram
 │   ├── vitrine.tsx            ← poste de barbeiro animado, próximo horário livre
 │   ├── PainelSite.tsx         ← em Ajustes: enviar fotos e conectar o Instagram
-│   ├── ui.tsx                 ← peças visuais: Botao, Campo, Cartao, Chip, Tela, Interruptor...
+│   ├── ui.tsx                 ← peças visuais: Botao, Campo, Cartao, Chip, Tela, Interruptor, Dica (i)...
+│   ├── Dialogo.tsx            ← caixa central de aviso/confirmação (usada por avisar() e confirmar())
+│   ├── Balao.web.tsx          ← balão da Dica no site (portal por cima da página); Balao.tsx = celular
 │   ├── SeletorHorario.tsx     ← faixa de dias + grade de horários (usado em agendar e remarcar)
 │   ├── AbasLayout.tsx         ← barra de abas dourada + proteção de acesso
 │   └── RegistroPush.tsx       ← registra o push e abre a tela certa ao tocar na notificação
