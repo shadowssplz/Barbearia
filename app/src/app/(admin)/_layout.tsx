@@ -7,6 +7,7 @@ export default function AdminLayout() {
       { nome: "agenda", titulo: "Agenda", icone: "calendar" },
       { nome: "servicos", titulo: "Preços", icone: "pricetags" },
       { nome: "rfv", titulo: "RFV", icone: "stats-chart" },
+      { nome: "comissoes", titulo: "Comissões", icone: "wallet" },
       { nome: "ajustes", titulo: "Ajustes", icone: "settings" },
     ]} />
   );

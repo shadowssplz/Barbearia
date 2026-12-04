@@ -38,6 +38,7 @@ e as **últimas postagens do Instagram**.
   zerar faltas nem mudar preços (testado com papéis reais do Postgres). Upload de fotos restrito ao admin
   por política no Storage.
 - **RFV em dois modos**: *simples* (4 segmentos com regras fixas, para quando há poucos clientes) e *completo* (quintis `NTILE(5)` e 9 segmentos), desbloqueável pelo admin; mensagens editáveis
+- **Comissões por barbeiro** (percentual configurável, fechamento semanal/quinzenal/mensal) e **planilha Google** que se atualiza sozinha via Apps Script — [guia](docs/PLANILHA_GOOGLE.md)
 - **Caixa de diálogo própria** (centralizada, nas cores da marca) no lugar do `alert` do navegador, e **dicas (i)** que aparecem ao parar o mouse 1 s em cima
   e anti-spam (não reenvia antes de N dias, pula quem já tem horário marcado).
 - **Outbox pattern.** O banco só enfileira avisos; uma Edge Function envia WhatsApp e push em lote com
@@ -122,6 +123,7 @@ vários barbeiros, política de privacidade pública (`docs/privacidade.html`).
    | 3 | `20261202000002_vitrine.sql` | Nome, endereço, Instagram e WhatsApp da home |
    | 4 | `20261202000003_site_completo.sql` | Fotos do topo (Storage), Quem somos e cache do Instagram |
    | 5 | `20261203000001_rfv_simples.sql` | RFV simples (4 segmentos) e o modo de desbloquear os 9 |
+   | 6 | `20261204000001_comissoes.sql` | Comissões por barbeiro, atendimentos avulsos e planilha Google |
 
    Todos podem ser rodados de novo sem problema.
 3. Em **Authentication → Sign In / Providers**: ligue o provedor **Email**. Para testar sem confirmar e-mail,

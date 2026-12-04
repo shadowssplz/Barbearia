@@ -44,6 +44,7 @@ São dois arquivos, rodados em ordem:
 | `20261202000001_modo_sem_custo.sql` | Modo grátis do WhatsApp, push e envio assistido do RFV |
 | `20261202000002_vitrine.sql` | Nome, endereço, Instagram, WhatsApp e frase da home |
 | `20261202000003_site_completo.sql` | Fotos do topo (bucket `vitrine`), texto de Quem somos, cache do Instagram |
+| `20261204000001_comissoes.sql` | `barbeiros.comissao_pct`, período de fechamento, `atendimentos_avulsos`, `producao()`, `fechamentos()`, `planilha_dados()` |
 | `20261203000001_rfv_simples.sql` | `config.rfv_modo` (simples/completo), `config.rfv_dias_ativo` e a nova `rfv()` |
 
 ### 2.1 Tabelas (onde cada dado mora)
@@ -266,6 +267,7 @@ app/src/
 │       ├── agenda.tsx         ← dia a dia: chegou, concluir, falta, cancelar
 │       ├── servicos.tsx       ← preços e categorias
 │       ├── rfv.tsx            ← segmentos, campanha, envio assistido
+│       ├── comissoes.tsx      ← produção por barbeiro, % e a receber, avulsos, chave da planilha
 │       └── ajustes.tsx        ← regras, página inicial, fotos, Instagram, funcionamento, barbeiros, folgas
 ├── components/
 │   ├── SiteHome.tsx           ← a home completa (menu, fotos, Quem somos, serviços, Instagram, contato)
